@@ -127,6 +127,12 @@ describe("provider normalisation", () => {
     expect(fromReadsb({ hex: "x" })).toBeNull();
   });
 
+  it("drops ground stations and surface vehicles", () => {
+    expect(fromReadsb({ hex: "4bf22f", t: "TWR", r: "TWR", lat: 41, lon: 29, alt_baro: "ground" })).toBeNull();
+    expect(fromReadsb({ hex: "4bf230", category: "C1", lat: 41, lon: 29, alt_baro: "ground" })).toBeNull();
+    expect(fromReadsb({ hex: "4bf231", category: "A3", t: "A321", lat: 41, lon: 29, alt_baro: 3000 })).not.toBeNull();
+  });
+
   it("converts OpenSky state vectors to knots and feet", () => {
     const a = fromOpenSky(["4bc848", "THY1  ", "Turkey", 995, 1000, 29, 41, 1000, false, 100, 180, 5], 1000);
     expect(a?.altitudeFt).toBeCloseTo(3280.84, 1);

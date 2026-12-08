@@ -20,10 +20,16 @@ interface ReadsbAircraft {
   baro_rate?: number;
   geom_rate?: number;
   seen_pos?: number;
+  /** ADS-B emitter category; C* are surface vehicles and fixed obstacles. */
+  category?: string;
 }
+
+/** Pseudo-types some feeders use for ground stations rather than aircraft. */
+const NON_AIRCRAFT_TYPES = new Set(["TWR", "GND", "SERV", "EMER"]);
 
 export function fromReadsb(a: ReadsbAircraft): Aircraft | null {
   if (typeof a.lat !== "number" || typeof a.lon !== "number") return null;
+  if (a.category?.startsWith("C") || (a.t && NON_AIRCRAFT_TYPES.has(a.t))) return null;
   const onGround = a.alt_baro === "ground";
   return {
     id: a.hex,
