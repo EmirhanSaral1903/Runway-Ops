@@ -120,6 +120,18 @@ async function main() {
       }
       await sleep(8000);
 
+      // Hide overlays injected by the hosting platform (e.g. the Vercel
+      // Toolbar shown on *.vercel.app) — they aren't part of the app.
+      const { result: removed } = await cdp.send("Runtime.evaluate", {
+        expression: `(() => {
+          const own = new Set(["HEADER", "MAIN", "FOOTER", "SCRIPT", "NEXT-ROUTE-ANNOUNCER", "NEXTJS-PORTAL"]);
+          const extra = [...document.body.children].filter((el) => !own.has(el.tagName) && el.tagName !== "DIV");
+          extra.forEach((el) => el.remove());
+          return extra.map((el) => el.tagName.toLowerCase()).join(", ");
+        })()`,
+      });
+      if (removed.value) console.log(`  removed overlay: ${removed.value}`);
+
       const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(OUT, shot.file), Buffer.from(data, "base64"));
       console.log(`✓ ${shot.file}`);
@@ -128,7 +140,10 @@ async function main() {
   } finally {
     proc.kill();
     await sleep(500);
-    rmSync(profile, { recursive: true, force: true });
+    // The browser may still hold files briefly after exit (Windows); best effort.
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    } catch {}
   }
 }
 

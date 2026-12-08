@@ -1,5 +1,7 @@
 # Runway Ops
 
+[![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
+
 **Airport operations dashboard: which runway is in use, and why?**
 
 **[Live demo → runway-ops-nu.vercel.app](https://runway-ops-nu.vercel.app/)** · e.g. [Istanbul (LTFM)](https://runway-ops-nu.vercel.app/airport/LTFM), [London Heathrow (EGLL)](https://runway-ops-nu.vercel.app/airport/EGLL)
@@ -7,6 +9,18 @@
 Search any of ~4,400 airports worldwide to see its runway layout on a live map, the latest METAR weather, the headwind/crosswind components on every runway end, and the recommended runway direction for current conditions. The interface is available in English and Turkish.
 
 > ⚠️ Educational project. Not for operational or navigational use.
+
+![Istanbul Airport (LTFM) dashboard: map, live METAR, runway diagram and the recommended runway](docs/screenshots/airport-ltfm.png)
+
+<table>
+  <tr>
+    <td width="60%"><img src="docs/screenshots/home.png" alt="Home page with airport search" /></td>
+    <td width="40%" rowspan="2"><img src="docs/screenshots/mobile-egll.png" alt="London Heathrow on a phone" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/airport-ltfm-tr.png" alt="Turkish interface" /></td>
+  </tr>
+</table>
 
 ## Features
 
@@ -67,6 +81,7 @@ npm run dev          # http://localhost:3000
 | `npm test` | Run unit tests |
 | `npm run typecheck` | TypeScript check |
 | `npm run data:build` | Re-download and rebuild the airport/runway data set |
+| `npm run screenshots` | Re-capture the README screenshots (needs Chrome or Edge) |
 
 ## Roadmap
 
@@ -76,7 +91,7 @@ npm run dev          # http://localhost:3000
 - [ ] Takeoff/landing distance calculator (aircraft type, weight, density altitude, runway condition)
 - [ ] Runway capacity and delay simulation
 - [x] Deployment (Vercel)
-- [ ] Screenshots and CI
+- [x] Screenshots and CI (GitHub Actions)
 
 ## Data sources
 
