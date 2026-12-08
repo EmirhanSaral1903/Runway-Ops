@@ -91,6 +91,24 @@ const SHOTS = [
       await sleep(500);`,
     clip: `document.querySelector("[data-testid=performance-panel]")`,
   },
+  {
+    // Heathrow: two runways in segregated mode, demand close to capacity.
+    file: "guide-7-capacity.png",
+    path: "/airport/EGLL",
+    locale: "en",
+    width: 1440,
+    height: 3400,
+    ready: "Recommended runway",
+    wait: 2000,
+    prepare: `
+      const cap = document.querySelector("[data-testid=capacity-panel]");
+      const [arr, dep] = cap.querySelectorAll("input[type=range]");
+      setValue(arr, "40");
+      await sleep(300);
+      setValue(dep, "38");
+      await sleep(800);`,
+    clip: `document.querySelector("[data-testid=capacity-panel]")`,
+  },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

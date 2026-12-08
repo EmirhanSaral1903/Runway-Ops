@@ -19,6 +19,7 @@ import { RunwayTable } from "./RunwayTable";
 import { WeatherCard } from "./WeatherCard";
 import { TrafficPanel } from "./TrafficPanel";
 import { PerformancePanel } from "./PerformancePanel";
+import { CapacityPanel } from "./CapacityPanel";
 import type { MapTraffic } from "./AirportMap";
 
 // MapLibre touches `window`, so only load it in the browser.
@@ -216,6 +217,14 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
 
         <div className="lg:col-span-3">
           <PerformancePanel airport={airport} metar={metar} recommendedIdent={bestIdent} />
+        </div>
+
+        <div className="lg:col-span-3">
+          <CapacityPanel
+            airport={airport}
+            activeIdents={activeIdents}
+            headwindKt={hasWind && analysis.best ? analysis.best.steady.headwind : 0}
+          />
         </div>
       </div>
     </div>

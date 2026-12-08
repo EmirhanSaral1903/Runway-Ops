@@ -2,16 +2,17 @@
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
 
-**Airport operations dashboard: which runway is in use, why, and can my aircraft use it?**
+**Airport operations dashboard: which runway is in use, why, can my aircraft use it, and how much traffic can it take?**
 
 **[Live demo → runway-ops-nu.vercel.app](https://runway-ops-nu.vercel.app/)** · e.g. [Istanbul (LTFM)](https://runway-ops-nu.vercel.app/airport/LTFM), [Sabiha Gökçen (LTFJ)](https://runway-ops-nu.vercel.app/airport/LTFJ), [London Heathrow (EGLL)](https://runway-ops-nu.vercel.app/airport/EGLL)
 
-Runway Ops brings four things together for any of ~4,400 airports worldwide:
+Runway Ops brings five things together for any of ~4,400 airports worldwide:
 
 1. **Wind & active runway:** the latest METAR is broken down into headwind, tailwind and crosswind for every runway end, and the best runway direction is recommended.
 2. **Live traffic:** ADS-B aircraft are drawn on the map, and each one is classified as arriving, departing or rolling. This shows which runways are *actually* in use, which is then compared with the recommendation.
 3. **Take-off & landing performance:** a calibrated physics model works out whether a given aircraft type and weight fits each runway in the current weather.
-4. **Bilingual interface:** English and Turkish.
+4. **Capacity & delay simulation:** an event-driven queue model with ICAO wake-turbulence separation shows how many movements per hour the runways in use can handle and how delays build up as demand grows.
+5. **Bilingual interface:** English and Turkish.
 
 > ⚠️ Educational project. Not for operational, navigational or flight-planning use.
 
@@ -103,7 +104,31 @@ Switch to the **Landing** tab. The calculator now uses landing mass (up to MLW),
 
 ![Landing calculation on a snow-covered runway, Turkish interface](docs/screenshots/guide-6-landing-tr.png)
 
-### 7. Switch language, or use it on a phone
+### 7. Simulate runway capacity and delays
+
+**Runway capacity & delay simulation** shows how much traffic the runways in use can take.
+
+1. Set the **arrival and departure demand** per hour. Traffic arrives at random (Poisson), so every run looks like a real, uneven hour.
+2. Choose a **fleet mix**. More heavy and super aircraft mean longer wake-turbulence separation, and so lower capacity.
+3. The **headwind on final** comes from the METAR. A stronger headwind slows aircraft over the ground, which stretches the time between arrivals.
+4. Choose the **radar minimum** (3 NM or 2.5 NM).
+5. Give each runway a **role**: mixed, arrivals only or departures only. Parallel runways closer than 760 m are combined into one.
+
+The results:
+
+- **Average delay**, with a low / moderate / severe label
+- **Runway capacity:** the throughput when there is always traffic waiting
+- **Practical capacity:** the demand at which the average delay reaches 4 minutes
+- arrival and departure delays, and the 95th-percentile delay
+- **Aircraft waiting over 3 hours**
+- **Average delay vs. demand:** the classic "hockey stick" curve that shoots up near capacity
+- a **runway timeline** of each landing and take-off
+
+*New random traffic* re-runs the same hour with different traffic. In the example below, Heathrow uses one runway for arrivals and one for departures. A demand of 78 movements/h against a capacity of 85/h already causes about 7 minutes of average delay, and the arrival queue keeps growing.
+
+![Capacity simulation at London Heathrow: queue over time, delay vs. demand curve and runway timeline](docs/screenshots/guide-7-capacity.png)
+
+### 8. Switch language, or use it on a phone
 
 The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones.
 
@@ -137,8 +162,12 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   - 10 aircraft types; mass, runway, runway condition, temperature, QNH and wind as inputs
   - required vs. available distance, V-speeds and density altitude
   - maximum take-off mass, and results for every runway end
+- **Runway capacity & delay simulation:**
+  - an event-driven model with ICAO wake-turbulence separation; demand, fleet mix, headwind, radar minimum and runway roles as inputs
+  - capacity and practical capacity, delay statistics
+  - three charts: queue over time, delay vs. demand, runway timeline
 - **English / Turkish** throughout.
-- **Tested & automated:** 50+ unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
+- **Tested & automated:** 60+ unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
 
 ---
 
@@ -222,6 +251,26 @@ All text lives in typed dictionaries (`src/i18n/dictionaries.ts`). The Turkish d
 - a headwind makes it shorter
 - the maximum-mass search returns a mass that actually fits
 
+### Step 8 — Runway capacity & delay simulation
+
+`src/lib/capacity.ts` is a discrete-event simulation of runway queues, and `src/components/CapacityPanel.tsx` adds the interactive panel with hand-built SVG charts. The chart colours were checked with a colour-blindness validator, and every chart has a hover tooltip.
+
+The tests check that:
+
+- wake separation and the 2 NM departure-release rule are applied
+- a headwind reduces capacity
+- a second runway raises capacity
+- delay grows sharply as demand nears capacity
+- results are reproducible for a given random seed
+
+> **Findings & fixes:**
+> - **Capacity came out too low at first.** In the first version every flight was "ready" at time 0, so departures never got a gap and only left once all arrivals had landed. A steady stream of over-demand fixed this.
+> - **Crossing runways were merged.** An early grouping rule combined crossing runways at Amsterdam because they intersect. Now only parallel runways are grouped.
+> - **Hydration mismatch.** As with the runway diagram, floating-point differences between server and browser produced different SVG attributes, so chart coordinates are rounded.
+> - **Demand moved with the settings.** The default demand was derived from the current capacity, so changing a runway's role also changed the demand. It now comes from a fixed baseline.
+>
+> **Sanity check:** a single runway gives about 43 arrivals/h on its own, 46 departures/h on its own, or 66 movements/h in mixed mode. These are realistic orders of magnitude. A 25 kt headwind lowers the mixed figure to about 57/h.
+
 ---
 
 ## How it works
@@ -287,6 +336,25 @@ A pure physics model is only as good as its inputs. Published brochure figures, 
 
 It does **not** model engine failure (V1, accelerate-stop), obstacle clearance, flap options or engine flat-rating. For real-world use, always use certified performance data.
 
+### Capacity simulation
+
+Flights are generated as a random (Poisson) stream at the requested rates and served first-come first-served on each queue. Each runway remembers its last arrival and last departure.
+
+| Rule | Value |
+| --- | --- |
+| Arrival spacing | ICAO wake minima on final (e.g. Heavy → Medium 5 NM, Super → Medium 7 NM), at least the radar minimum (3 / 2.5 NM), converted to time at the follower's ground speed (approach speed − headwind) |
+| Departure spacing | ICAO wake time minima (2 min behind a Heavy, 3 min behind a Super), otherwise 75 s |
+| Runway occupancy | arrivals 45–60 s, departures 35–55 s, by wake category |
+| Mixed mode | a departure rolls only after the arrival has vacated, and while the next arrival is still at least 2 NM out |
+| Priority | arrivals first, but when departures have waited 5 minutes longer than arrivals, a gap is opened for them |
+| Parallel runways | closer than 760 m: operated as one runway; further apart: independent |
+
+From these rules the simulation derives:
+
+- **Capacity:** throughput under constant over-demand
+- **Practical capacity:** the demand at which the average delay reaches 4 minutes (the FAA's traditional definition)
+- **The delay curve:** each point averages four random runs
+
 ---
 
 ## Tech stack & architecture
@@ -312,8 +380,9 @@ src/lib/
   traffic.ts                approach / departure / roll classification, dead reckoning
   aircraft.ts               aircraft type data (masses, wing area, thrust, reference lengths)
   performance.ts            atmosphere, take-off & landing model, calibration, max mass
+  capacity.ts               runway capacity & delay simulation (event-driven, ICAO wake separation)
   geo.ts                    local planar projection for runway geometry
-src/components/             dashboard, map, diagram, traffic, runway table, performance panel
+src/components/             dashboard, map, diagram, traffic, runway table, performance & capacity panels, SVG charts
 src/app/
   page.tsx                  home (search + featured airports, static)
   airport/[icao]/page.tsx   dashboard (12 popular airports prerendered, others on demand)
@@ -348,7 +417,7 @@ npm run dev          # http://localhost:3000
 - [x] Deployment (Vercel), CI (GitHub Actions) and screenshots
 - [x] Live aircraft (ADS-B) and observed runway-use detection
 - [x] Take-off / landing distance calculator
-- [ ] Runway capacity and delay simulation
+- [x] Runway capacity and delay simulation
 
 ## Data sources
 
@@ -369,6 +438,7 @@ npm run dev          # http://localhost:3000
 1. **Rüzgar ve aktif pist:** Son METAR'dan her pist ucu için karşı, kuyruk ve yan rüzgar bileşenlerini hesaplar ve en uygun pisti önerir.
 2. **Canlı trafik:** ADS-B verisindeki uçakları haritada gösterir ve her birini yaklaşma, kalkış veya pistte olarak sınıflandırır. Böylece gerçekte kullanılan pistleri rüzgar önerisiyle karşılaştırır.
 3. **Kalkış ve iniş performansı:** Seçilen uçak tipi, ağırlık, pist durumu ve hava koşullarında gereken ve mevcut mesafeyi karşılaştırır. V-hızlarını, yoğunluk irtifasını ve azami kalkış ağırlığını verir.
+4. **Kapasite ve gecikme simülasyonu:** ICAO iz türbülansı ayrımlarıyla çalışan olay tabanlı bir kuyruk modelidir. Kullanılan pistlerin saatte kaç hareket kaldırabildiğini ve talep arttıkça gecikmenin nasıl büyüdüğünü gösterir. Grafikler: bekleyen uçaklar, talebe göre gecikme eğrisi ve pist zaman çizelgesi.
 
 **Siteyi kullanma:**
 
@@ -377,7 +447,8 @@ npm run dev          # http://localhost:3000
 3. Canlı trafik panelinde hangi pistlerin kullanıldığını görün.
 4. Pist analizinde rüzgar bileşenlerini inceleyin.
 5. Performans panelinde uçak tipini, ağırlığı, pisti ve pist durumunu seçip sonucu görün. Hava girdileri METAR'dan otomatik dolar; "ya şöyle olsaydı" senaryoları için değiştirebilirsiniz.
-6. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
+6. Kapasite panelinde talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin.
+7. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
 
 **Geliştirme sırası:**
 
@@ -388,6 +459,7 @@ npm run dev          # http://localhost:3000
 5. Yayın, CI ve ekran görüntüleri
 6. Canlı ADS-B
 7. Performans hesaplayıcı
+8. Kapasite ve gecikme simülasyonu
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 
