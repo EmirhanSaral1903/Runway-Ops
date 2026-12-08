@@ -2,6 +2,8 @@
 
 **Airport operations dashboard: which runway is in use, and why?**
 
+**[Live demo → runway-ops-nu.vercel.app](https://runway-ops-nu.vercel.app/)** · e.g. [Istanbul (LTFM)](https://runway-ops-nu.vercel.app/airport/LTFM), [London Heathrow (EGLL)](https://runway-ops-nu.vercel.app/airport/EGLL)
+
 Search any of ~4,400 airports worldwide to see its runway layout on a live map, the latest METAR weather, the headwind/crosswind components on every runway end, and the recommended runway direction for current conditions. The interface is available in English and Turkish.
 
 > ⚠️ Educational project. Not for operational or navigational use.
@@ -73,7 +75,8 @@ npm run dev          # http://localhost:3000
 - [ ] Live aircraft (ADS-B) on the map
 - [ ] Takeoff/landing distance calculator (aircraft type, weight, density altitude, runway condition)
 - [ ] Runway capacity and delay simulation
-- [ ] Deployment and screenshots
+- [x] Deployment (Vercel)
+- [ ] Screenshots and CI
 
 ## Data sources
 
