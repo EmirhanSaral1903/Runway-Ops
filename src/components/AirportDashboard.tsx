@@ -28,6 +28,7 @@ const AirportMap = dynamic(() => import("./AirportMap").then((m) => m.AirportMap
 
 const REFRESH_MS = 5 * 60 * 1000;
 const TRAFFIC_REFRESH_MS = 15 * 1000;
+const TRAFFIC_RETRY_MS = 4 * 1000;
 
 /** Poll live ADS-B traffic while the tab is visible. */
 function useTraffic(icao: string) {
@@ -36,17 +37,24 @@ function useTraffic(icao: string) {
 
   useEffect(() => {
     let cancelled = false;
+    let hasData = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       if (document.visibilityState !== "visible") return;
+      clearTimeout(retry);
       try {
         const res = await fetch(`/api/traffic/${icao}`);
         if (!res.ok) throw new Error(String(res.status));
         const snapshot = (await res.json()) as TrafficSnapshot;
         if (cancelled) return;
+        hasData = true;
         setData({ snapshot, receivedAt: Date.now() });
         setState("ready");
       } catch {
-        if (!cancelled) setState("error");
+        if (cancelled) return;
+        setState("error");
+        // Nothing on screen yet: retry soon rather than waiting a full poll.
+        if (!hasData) retry = setTimeout(load, TRAFFIC_RETRY_MS);
       }
     };
     load();
@@ -55,6 +63,7 @@ function useTraffic(icao: string) {
     return () => {
       cancelled = true;
       clearInterval(id);
+      clearTimeout(retry);
       document.removeEventListener("visibilitychange", load);
     };
   }, [icao]);

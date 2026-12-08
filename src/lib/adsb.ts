@@ -133,7 +133,6 @@ async function fromOpenSkyApi(lat: number, lon: number): Promise<Aircraft[]> {
  */
 export async function getTraffic(icao: string, lat: number, lon: number): Promise<TrafficResult> {
   "use cache";
-  cacheLife({ stale: 5, revalidate: 15, expire: 60 });
 
   const errors: string[] = [];
   for (const [source, load] of [
@@ -142,13 +141,16 @@ export async function getTraffic(icao: string, lat: number, lon: number): Promis
   ] as const) {
     try {
       const aircraft = (await load(lat, lon)).filter((a) => a.ageSec <= MAX_POSITION_AGE_S);
+      cacheLife({ stale: 5, revalidate: 15, expire: 60 });
       return { ok: true, snapshot: { icao, source, fetchedAt: new Date().toISOString(), aircraft } };
     } catch (err) {
       errors.push(`${source}: ${describeError(err)}`);
     }
   }
-  // Returned rather than thrown so the failure is cached briefly too (no
-  // hammering of providers) and its reason survives production error masking.
+  // Returned rather than thrown so the reason survives production error
+  // masking. Failures are cached only a few seconds so a retry can succeed
+  // soon, while still shielding the providers from a burst of requests.
+  cacheLife({ stale: 0, revalidate: 3, expire: 10 });
   return { ok: false, errors };
 }
 
