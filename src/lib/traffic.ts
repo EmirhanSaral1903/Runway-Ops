@@ -224,6 +224,16 @@ export function distanceNm(lat1: number, lon1: number, lat2: number, lon2: numbe
 }
 
 /**
+ * The aircraft as it is estimated to be when the snapshot was taken: its
+ * last reported position dead-reckoned forward by the report's age.
+ * Ground aircraft that are (nearly) stationary are left in place.
+ */
+export function currentPosition(ac: Aircraft): Aircraft {
+  if (ac.ageSec <= 0 || (ac.onGround && (ac.groundSpeedKt ?? 0) <= 5)) return ac;
+  return { ...ac, ...extrapolate(ac, ac.ageSec), ageSec: 0 };
+}
+
+/**
  * Dead-reckon an aircraft forward by `seconds` along its track, so markers
  * move smoothly between polls.
  */

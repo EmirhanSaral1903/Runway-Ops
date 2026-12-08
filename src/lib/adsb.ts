@@ -4,7 +4,12 @@ import { boundingBox, type Aircraft, type TrafficSnapshot } from "./traffic";
 
 const RADIUS_NM = 25;
 const USER_AGENT = "RunwayOps/0.1 (educational project)";
-const TIMEOUT_MS = 6000;
+// adsb.lol is usually fast but occasionally slow; OpenSky tends to stall
+// requests from cloud IPs, so it gets a short budget as the fallback.
+const ADSB_LOL_TIMEOUT_MS = 9000;
+const OPENSKY_TIMEOUT_MS = 4000;
+/** Positions older than this are dropped rather than shown in the wrong place. */
+export const MAX_POSITION_AGE_S = 45;
 
 /** Shape of an aircraft in the adsb.lol / readsb v2 API. */
 interface ReadsbAircraft {
@@ -86,10 +91,10 @@ export function fromOpenSky(s: OpenSkyState, now: number): Aircraft | null {
   };
 }
 
-async function getJson(url: string): Promise<unknown> {
+async function getJson(url: string, timeoutMs: number): Promise<unknown> {
   const res = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`${new URL(url).host} responded ${res.status}`);
   const type = res.headers.get("content-type") ?? "";
@@ -101,6 +106,7 @@ async function getJson(url: string): Promise<unknown> {
 async function fromAdsbLol(lat: number, lon: number): Promise<Aircraft[]> {
   const data = (await getJson(
     `https://api.adsb.lol/v2/point/${lat.toFixed(4)}/${lon.toFixed(4)}/${RADIUS_NM}`,
+    ADSB_LOL_TIMEOUT_MS,
   )) as { ac?: ReadsbAircraft[] };
   return (data.ac ?? []).map(fromReadsb).filter((a): a is Aircraft => a !== null);
 }
@@ -113,7 +119,7 @@ async function fromOpenSkyApi(lat: number, lon: number): Promise<Aircraft[]> {
     lamax: b.lamax.toFixed(4),
     lomax: b.lomax.toFixed(4),
   });
-  const data = (await getJson(`https://opensky-network.org/api/states/all?${qs}`)) as {
+  const data = (await getJson(`https://opensky-network.org/api/states/all?${qs}`, OPENSKY_TIMEOUT_MS)) as {
     time: number;
     states: OpenSkyState[] | null;
   };
@@ -135,7 +141,7 @@ export async function getTraffic(icao: string, lat: number, lon: number): Promis
     ["opensky", fromOpenSkyApi],
   ] as const) {
     try {
-      const aircraft = await load(lat, lon);
+      const aircraft = (await load(lat, lon)).filter((a) => a.ageSec <= MAX_POSITION_AGE_S);
       return { ok: true, snapshot: { icao, source, fetchedAt: new Date().toISOString(), aircraft } };
     } catch (err) {
       errors.push(`${source}: ${describeError(err)}`);

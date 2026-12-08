@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { classifyAircraft, extrapolate, observeRunwayUse, runwayFrame, type Aircraft } from "./traffic";
+import {
+  classifyAircraft,
+  currentPosition,
+  extrapolate,
+  observeRunwayUse,
+  runwayFrame,
+  type Aircraft,
+} from "./traffic";
 import { fromLocalMeters } from "./geo";
 import { fromOpenSky, fromReadsb } from "./adsb";
 import type { Airport } from "./types";
@@ -108,6 +115,23 @@ describe("observeRunwayUse", () => {
     expect(observeRunwayUse([arr("18L")], ["36L", "36R"]).agreement).toBe("mismatch");
     expect(observeRunwayUse([arr("18L"), arr("36R")], ["36R"]).agreement).toBe("partial");
     expect(observeRunwayUse([{ kind: "airborne" }], ["36R"]).agreement).toBe("insufficient");
+  });
+});
+
+describe("currentPosition", () => {
+  it("moves a stale position report forward before classifying it", () => {
+    // Reported 3 NM out on final, but 40 s old at 135 kt → ~1.5 NM out now.
+    const stale = plane(500, -1500 - 3 * NM, { altitudeFt: 1000, groundSpeedKt: 135, ageSec: 40 });
+    const now = currentPosition(stale);
+    expect(now.ageSec).toBe(0);
+    const s = classifyAircraft(now, airport);
+    expect(s.kind).toBe("arrival");
+    if (s.kind === "arrival") expect(s.distanceNm).toBeCloseTo(1.5, 1);
+  });
+
+  it("leaves parked aircraft where they are", () => {
+    const parked = plane(0, 0, { onGround: true, groundSpeedKt: 0, ageSec: 30 });
+    expect(currentPosition(parked)).toBe(parked);
   });
 });
 

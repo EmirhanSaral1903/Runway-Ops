@@ -6,7 +6,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Airport, Metar } from "@/lib/types";
 import { recommendRunway } from "@/lib/wind";
-import { classifyAircraft, observeRunwayUse, type AircraftStatus, type TrafficSnapshot } from "@/lib/traffic";
+import {
+  classifyAircraft,
+  currentPosition,
+  observeRunwayUse,
+  type AircraftStatus,
+  type TrafficSnapshot,
+} from "@/lib/traffic";
 import { ftToM } from "@/lib/geo";
 import { RunwayDiagram } from "./RunwayDiagram";
 import { RunwayTable } from "./RunwayTable";
@@ -101,7 +107,9 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
   const traffic = useTraffic(airport.icao);
   const statuses = useMemo(() => {
     const map: Record<string, AircraftStatus> = {};
-    for (const ac of traffic.snapshot?.aircraft ?? []) map[ac.id] = classifyAircraft(ac, airport);
+    // Classify where the aircraft is now, not where its (possibly stale)
+    // last position report put it — matches what the map draws.
+    for (const ac of traffic.snapshot?.aircraft ?? []) map[ac.id] = classifyAircraft(currentPosition(ac), airport);
     return map;
   }, [traffic.snapshot, airport]);
   const observation = useMemo(
