@@ -21,11 +21,75 @@ const CANDIDATES = [
   "/usr/bin/chromium",
 ].filter(Boolean);
 
+// In-page helpers used by `prepare` scripts (run in the page context).
+const PAGE_HELPERS = `
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Set a React-controlled input/select and fire the event React listens to.
+  const setValue = (el, value) => {
+    const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
+    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+  };
+  const perf = () => document.querySelector("[data-testid=performance-panel]");
+`;
+
+/** Section whose <h2> contains `text` (case-insensitive) — used to crop shots. */
+const sectionByHeading = (text) =>
+  `[...document.querySelectorAll("h2")].find((h) => h.textContent.toLowerCase().includes(${JSON.stringify(
+    text.toLowerCase(),
+  )}))?.closest("section")`;
+
 const SHOTS = [
+  // Overview images.
   { file: "home.png", path: "/", locale: "en", width: 1440, height: 900, ready: "Popular airports" },
   { file: "airport-ltfm.png", path: "/airport/LTFM", locale: "en", width: 1440, height: 1250, ready: "Recommended runway" },
   { file: "airport-ltfm-tr.png", path: "/airport/LTFM", locale: "tr", width: 1440, height: 1250, ready: "Önerilen pist" },
   { file: "mobile-egll.png", path: "/airport/EGLL", locale: "en", width: 390, height: 1700, ready: "Recommended runway", mobile: true },
+
+  // Step-by-step usage guide.
+  {
+    file: "guide-1-search.png",
+    path: "/",
+    locale: "en",
+    width: 1200,
+    height: 720,
+    ready: "Popular airports",
+    wait: 1500,
+    prepare: `setValue(document.querySelector("main input[type=search]"), "istanbul"); await sleep(2500);`,
+  },
+  { file: "guide-2-overview.png", path: "/airport/EHAM", locale: "en", width: 1440, height: 900, ready: "Recommended runway" },
+  { file: "guide-3-traffic.png", path: "/airport/LTFM", locale: "en", width: 1440, height: 2600, ready: "Recommended runway", clip: sectionByHeading("Live traffic") },
+  { file: "guide-4-runways.png", path: "/airport/LTFM", locale: "en", width: 1440, height: 2600, ready: "Recommended runway", wait: 2000, clip: sectionByHeading("Runway analysis") },
+  {
+    file: "guide-5-takeoff.png",
+    path: "/airport/LTFJ",
+    locale: "en",
+    width: 1440,
+    height: 2600,
+    ready: "Recommended runway",
+    wait: 2000,
+    prepare: `
+      setValue(perf().querySelectorAll("select")[0], "B738");
+      await sleep(300);
+      setValue(perf().querySelector("input[type=range]"), "76000");
+      await sleep(500);`,
+    clip: `document.querySelector("[data-testid=performance-panel]")`,
+  },
+  {
+    file: "guide-6-landing-tr.png",
+    path: "/airport/LTFJ",
+    locale: "tr",
+    width: 1440,
+    height: 2600,
+    ready: "Önerilen pist",
+    wait: 2000,
+    prepare: `
+      perf().querySelectorAll("button[role=tab]")[1].click();
+      await sleep(300);
+      setValue(perf().querySelectorAll("select")[2], "snow");
+      await sleep(500);`,
+    clip: `document.querySelector("[data-testid=performance-panel]")`,
+  },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -118,7 +182,14 @@ async function main() {
         if (Date.now() > deadline) throw new Error(`Timed out waiting for "${shot.ready}" on ${shot.path}`);
         await sleep(300);
       }
-      await sleep(8000);
+      await sleep(shot.wait ?? 8000);
+
+      if (shot.prepare) {
+        await cdp.send("Runtime.evaluate", {
+          expression: `(async () => { ${PAGE_HELPERS} ${shot.prepare} })()`,
+          awaitPromise: true,
+        });
+      }
 
       // Hide overlays injected by the hosting platform (e.g. the Vercel
       // Toolbar shown on *.vercel.app) — they aren't part of the app.
@@ -132,7 +203,22 @@ async function main() {
       });
       if (removed.value) console.log(`  removed overlay: ${removed.value}`);
 
-      const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
+      let clip;
+      if (shot.clip) {
+        const { result: rect } = await cdp.send("Runtime.evaluate", {
+          expression: `(() => { const el = ${shot.clip}; if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height, scale: 1 }; })()`,
+          returnByValue: true,
+        });
+        if (!rect.value) throw new Error(`Clip target not found for ${shot.file}`);
+        clip = rect.value;
+      }
+
+      const { data } = await cdp.send("Page.captureScreenshot", {
+        format: "png",
+        ...(clip ? { clip, captureBeyondViewport: true } : {}),
+      });
       writeFileSync(join(OUT, shot.file), Buffer.from(data, "base64"));
       console.log(`✓ ${shot.file}`);
       cdp.close();

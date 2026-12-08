@@ -2,43 +2,294 @@
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
 
-**Airport operations dashboard: which runway is in use, and why?**
+**Airport operations dashboard: which runway is in use, why, and can my aircraft use it?**
 
-**[Live demo → runway-ops-nu.vercel.app](https://runway-ops-nu.vercel.app/)** · e.g. [Istanbul (LTFM)](https://runway-ops-nu.vercel.app/airport/LTFM), [London Heathrow (EGLL)](https://runway-ops-nu.vercel.app/airport/EGLL)
+**[Live demo → runway-ops-nu.vercel.app](https://runway-ops-nu.vercel.app/)** · e.g. [Istanbul (LTFM)](https://runway-ops-nu.vercel.app/airport/LTFM), [Sabiha Gökçen (LTFJ)](https://runway-ops-nu.vercel.app/airport/LTFJ), [London Heathrow (EGLL)](https://runway-ops-nu.vercel.app/airport/EGLL)
 
-Search any of ~4,400 airports worldwide to see its runway layout on a live map, the latest METAR weather, the headwind/crosswind components on every runway end, and the recommended runway direction for current conditions. The interface is available in English and Turkish.
+Runway Ops brings four things together for any of ~4,400 airports worldwide:
 
-> ⚠️ Educational project. Not for operational or navigational use.
+1. **Wind & active runway:** the latest METAR is broken down into headwind, tailwind and crosswind for every runway end, and the best runway direction is recommended.
+2. **Live traffic:** ADS-B aircraft are drawn on the map, and each one is classified as arriving, departing or rolling. This shows which runways are *actually* in use, which is then compared with the recommendation.
+3. **Take-off & landing performance:** a calibrated physics model works out whether a given aircraft type and weight fits each runway in the current weather.
+4. **Bilingual interface:** English and Turkish.
 
-![Istanbul Airport (LTFM) dashboard: map, live METAR, runway diagram and the recommended runway](docs/screenshots/airport-ltfm.png)
+> ⚠️ Educational project. Not for operational, navigational or flight-planning use.
+
+![Istanbul Airport (LTFM) dashboard: map with live traffic, METAR, runway diagram and the recommended runway](docs/screenshots/airport-ltfm.png)
+
+## Contents
+
+- [How to use the site](#how-to-use-the-site)
+- [Features](#features)
+- [How it was built, step by step](#how-it-was-built-step-by-step)
+- [How it works](#how-it-works)
+- [Tech stack & architecture](#tech-stack--architecture)
+- [Getting started](#getting-started)
+- [Roadmap](#roadmap)
+- [Data sources](#data-sources)
+- [Türkçe özet](#türkçe-özet)
+
+---
+
+## How to use the site
+
+### 1. Find an airport
+
+Type an ICAO code (`LTFM`), IATA code (`IST`), airport name or city into the search box. Matching ignores accents and Turkish characters, so `istanbul` finds `İstanbul`. You can also pick one of the popular airports below the search box.
+
+![Searching for "istanbul" shows Istanbul's airports](docs/screenshots/guide-1-search.png)
+
+### 2. Read the overview
+
+The airport page opens with:
+
+- **Map (left):** runways drawn at their true size. Runways in use for the current wind are highlighted green, with dashed lines showing the final approach paths. Live aircraft are drawn as plane icons; click one for its details.
+- **Current weather (top right):** the decoded METAR (wind, gusts, temperature, QNH, visibility, clouds, flight category) plus the raw report. It refreshes every 5 minutes.
+- **Runway diagram (bottom right):** a north-up schematic with an arrow showing where the wind blows from.
+
+![Amsterdam Schiphol overview: map, weather and runway diagram](docs/screenshots/guide-2-overview.png)
+
+### 3. See which runways are actually in use
+
+The **Live traffic** panel lists aircraft within 25 NM and what each one is doing: on approach to a specific runway (with its distance to the threshold), departed from a runway, rolling on a runway, on the ground, or just passing by.
+
+**Observed runway use** counts arrivals and departures per runway end and compares them with the wind-based recommendation (*matches / partly matches / opposite*). When they disagree, it is usually because controllers chose the runway for noise abatement, traffic flow, or a tailwind that is still within limits.
+
+![Live traffic at Istanbul: arrivals on 17L and departures from 17R match the recommendation](docs/screenshots/guide-3-traffic.png)
+
+### 4. Check the runway analysis
+
+Every runway end is ranked against the wind:
+
+- runway ends inside the crosswind (25 kt) and tailwind (10 kt) limits come first
+- then the strongest headwind
+- then the longest runway
+
+The recommended end is highlighted, along with any parallel runways used in the same direction. Ends outside the limits are flagged.
+
+![Runway analysis table with headwind, tailwind and crosswind per runway end](docs/screenshots/guide-4-runways.png)
+
+### 5. Calculate take-off performance
+
+In **Take-off & landing performance**:
+
+1. Choose an **aircraft type** (A320neo, A321neo, 737-800, 737 MAX 8, A220-300, E190, A330-300, A350-900, 787-9, 777-300ER).
+2. Set the **take-off mass** with the slider (empty weight → MTOW).
+3. Choose the **runway** (it defaults to the recommended one) and the **runway condition** (dry / wet / snow / ice).
+4. Temperature, QNH and wind are **filled in from the METAR**; change any of them to try "what if" scenarios. *Reset to METAR* brings the live values back.
+
+The result card shows the **distance required vs. available** with a verdict:
+
+| Verdict | Margin |
+| --- | --- |
+| **OK** | 10% or more spare runway |
+| **Marginal** | 0–10% spare |
+| **Too short** | not enough runway |
+
+It also shows:
+
+- V-speeds (VR / V2 as indicated airspeed)
+- density altitude and pressure altitude
+- the wind component and runway slope
+- the **maximum take-off mass** this runway allows
+
+The table underneath repeats the calculation for every runway end; click a row to select it.
+
+![Take-off calculation for a Boeing 737-800 at Sabiha Gökçen](docs/screenshots/guide-5-takeoff.png)
+
+### 6. Calculate landing performance
+
+Switch to the **Landing** tab. The calculator now uses landing mass (up to MLW), shows VREF, and measures against the **landing distance available**, which is shortened by any displaced threshold. Contaminated runways (snow, ice) make the required distance much longer.
+
+![Landing calculation on a snow-covered runway, Turkish interface](docs/screenshots/guide-6-landing-tr.png)
+
+### 7. Switch language, or use it on a phone
+
+The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones.
 
 <table>
   <tr>
-    <td width="60%"><img src="docs/screenshots/home.png" alt="Home page with airport search" /></td>
-    <td width="40%" rowspan="2"><img src="docs/screenshots/mobile-egll.png" alt="London Heathrow on a phone" /></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/airport-ltfm-tr.png" alt="Turkish interface" /></td>
+    <td width="60%"><img src="docs/screenshots/airport-ltfm-tr.png" alt="Turkish interface" /></td>
+    <td width="40%"><img src="docs/screenshots/mobile-egll.png" alt="London Heathrow on a phone" /></td>
   </tr>
 </table>
 
+---
+
 ## Features
 
-- **Airport search** by ICAO, IATA, name or city. Diacritic-insensitive, so `istanbul` matches `İstanbul`.
-- **Interactive map** (MapLibre GL). Runways are drawn at their true width from threshold coordinates, and the active runways are highlighted.
-- **Live METAR** from aviationweather.gov: wind, gusts, temperature, QNH, visibility, clouds and flight category. It is cached server-side for 5 minutes and auto-refreshed on the client.
+- **Airport search** over 4,439 airports and 6,404 runways. Accent-insensitive and ranked (exact ICAO/IATA match first).
+- **Interactive map** (MapLibre GL, OpenFreeMap tiles):
+  - runways at their true width
+  - active runways and approach paths highlighted
+  - live aircraft rotated to their track
+- **Live METAR:** cached on the server for 5 minutes and refreshed in the browser.
 - **Runway analysis:**
   - headwind, tailwind and crosswind for each runway end, including gusts
-  - crosswind/tailwind limit checks
-  - the recommended runway, plus every parallel runway used in the same direction (e.g. LTFM 16L/16R/17L/17R/18)
-- **Runway diagram:** a north-up SVG schematic with a wind arrow.
-- **Live traffic (ADS-B)** within 25 NM:
-  - aircraft drawn on the map, rotated to their track and coloured by what they're doing; they move smoothly between 15-second polls by dead reckoning
-  - each aircraft is classified as **on final approach** (with the runway and distance to the threshold), **departing**, **rolling on a runway**, on the ground, or just passing by
-  - **observed vs recommended:** the runway ends actually in use are compared with the wind-based recommendation, which shows when controllers pick a runway for other reasons (noise abatement, traffic flow, a tailwind within limits)
-- **Bilingual UI (EN/TR):** the choice is persisted in a cookie and defaults to the browser language.
+  - limit checks
+  - the recommended runway plus parallel runways used in the same direction
+- **Runway diagram:** an SVG schematic with a wind arrow.
+- **Live ADS-B traffic:**
+  - arrival, departure and runway-roll detection
+  - runway use observed from traffic compared with the wind-based recommendation
+  - smooth movement between 15-second updates
+- **Take-off & landing calculator:**
+  - 10 aircraft types; mass, runway, runway condition, temperature, QNH and wind as inputs
+  - required vs. available distance, V-speeds and density altitude
+  - maximum take-off mass, and results for every runway end
+- **English / Turkish** throughout.
+- **Tested & automated:** 50+ unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
 
-## Tech stack
+---
+
+## How it was built, step by step
+
+The project was built in stages. Each stage was committed and deployed separately.
+
+### Step 1 — Airport & runway data
+
+`scripts/build-airports.ts` downloads the [OurAirports](https://ourairports.com/data/) CSVs and builds a compact JSON file (`src/data/airports.json`):
+
+- It keeps large and medium airports with paved, open runways.
+- It drops closed runways, helipads and water runways.
+
+> **Finding:** the published `heading_degT` field is missing, or more than 5° off the real geometry, for about 2% of runways (128 of 6,404). For example, LTFM lists 174° for runways that are actually 179°. Headings are therefore **computed from the threshold coordinates**, and a unit test guards this.
+
+### Step 2 — Wind maths & runway recommendation
+
+`src/lib/wind.ts` breaks the wind into components for each runway end:
+
+- headwind = V·cos θ
+- crosswind = V·sin θ
+
+The gust is used for the limit checks. Runway ends are then ranked: within limits → strongest headwind → longest. Special cases:
+
+- **Variable wind (VRB):** treated as the worst case, i.e. full speed as both crosswind and tailwind.
+- **Calm wind (< 3 kt):** the longest runway is preferred.
+- **Parallel runways** within 10° of the best one are activated together. For example, at LTFM 16L/16R/17L/17R/18 are all in use.
+
+### Step 3 — Dashboard, map & diagram
+
+The airport page is built with the Next.js 16 App Router:
+
+- Popular airports are prerendered; other airports are rendered on demand.
+- METAR is fetched through a cached route (`"use cache"`, 5 min).
+- The map uses MapLibre GL with free OpenFreeMap vector tiles, so no API key is needed.
+- The runway diagram is a hand-built SVG.
+
+> **Fixes along the way:**
+> - The MapLibre web worker didn't load under Turbopack, so it is now copied to `public/` and registered explicitly.
+> - The map's `load` event sometimes never fired because one tile source stalled, so the code listens for `style.load` instead.
+> - Floating-point differences between server and client caused a hydration mismatch in the SVG, so coordinates are now rounded.
+
+### Step 4 — English / Turkish interface
+
+All text lives in typed dictionaries (`src/i18n/dictionaries.ts`). The Turkish dictionary must have exactly the same shape as the English one, so a missing translation is a compile error. The selected language is stored in a cookie.
+
+### Step 5 — Deployment, CI & screenshots
+
+- **Deployment:** Vercel at [runway-ops-nu.vercel.app](https://runway-ops-nu.vercel.app/).
+- **CI:** a GitHub Actions workflow runs `lint → typecheck → test → build` on every push.
+- **Screenshots:** `scripts/screenshots.mjs` drives headless Chrome/Edge directly over the DevTools Protocol, with no extra dependencies. It produces every image in this README, including the step-by-step guide shots, which it creates by typing in the search box and changing calculator inputs.
+
+> **Fixes:**
+> - The first Vercel build failed because the empty `public/` folder wasn't in git.
+> - On phones the page was 618 px wide instead of 375 px; an implicit grid column was the cause.
+> - The wind arrow overlapped runway labels in the diagram.
+
+### Step 6 — Live ADS-B traffic & runway-use detection
+
+`src/lib/adsb.ts` fetches aircraft within 25 NM:
+
+- It tries [adsb.lol](https://adsb.lol/) first and falls back to [OpenSky](https://opensky-network.org/).
+- Responses are cached for 15 s so that many visitors share one upstream request.
+
+`src/lib/traffic.ts` then classifies each aircraft against every runway (see [How it works](#runway-use-detection)).
+
+> **Findings & fixes:**
+> - **Both providers sometimes time out from cloud servers.** The error is now returned (not thrown) with a reason per provider, failures are cached for only ~3 s, and the browser retries after 4 s.
+> - **Some "aircraft" were ground stations.** Feeders report airport towers and vehicles, so ADS-B category `C*` and types such as `TWR` are filtered out.
+> - **The panel said 1.9 NM while the map showed ~0.4 NM.** Position reports turned out to be 37–57 s old. Each aircraft is now dead-reckoned to its estimated current position before it is classified, and reports older than 45 s are dropped.
+>
+> **Real-world check:** at Istanbul, arrivals on 17L/16R and departures from 17L matched the wind-based recommendation.
+
+### Step 7 — Take-off & landing performance calculator
+
+`src/lib/performance.ts` combines a first-principles model with per-type calibration (details below), and `src/components/PerformancePanel.tsx` provides the interactive UI. The model is covered by tests:
+
+- calibration reproduces each type's reference values
+- hot & high, tailwind, uphill slope and contaminated runways make the distance longer
+- a headwind makes it shorter
+- the maximum-mass search returns a mass that actually fits
+
+---
+
+## How it works
+
+### Wind components
+
+For a runway with true heading *H* and wind from direction *D* at speed *V*, with θ = D − H:
+
+| Component | Formula |
+| --- | --- |
+| Headwind (negative = tailwind) | V·cos θ |
+| Crosswind (positive = from the right) | V·sin θ |
+
+### Runway-use detection
+
+Each aircraft's estimated current position is projected into every runway end's frame:
+
+- **along:** the distance along the extended centreline from the threshold
+- **cross:** the sideways offset from it
+
+| Status | Rule |
+| --- | --- |
+| **Arrival** | before the threshold (≤ 12 NM); track within 20° of the runway heading; lateral offset ≤ 0.4 NM + 6% of the distance; below a generous 3° glide-path envelope; not climbing |
+| **Departure** | past the far end (≤ 10 NM); aligned; climbing |
+| **Rolling** | on the runway surface; ≥ 40 kt; aligned within 15° |
+
+When several runway ends match, the one with the **smallest lateral offset** wins. This separates close parallels such as 16L/16R. The ends in use are then compared with the recommendation:
+
+- **match:** every runway end in use is a recommended one
+- **partial:** some of them are
+- **mismatch:** none of them are
+
+### Performance model
+
+A pure physics model is only as good as its inputs. Published brochure figures, on the other hand, exist for just one condition. The calculator combines the two:
+
+1. **Atmosphere:**
+   - pressure altitude = elevation + (1013.25 − QNH) × 27 ft
+   - air density ρ comes from that pressure and the outside air temperature
+   - σ = ρ/ρ₀, and density altitude is shown as well
+2. **Take-off (all engines):**
+   - lift-off speed: VLOF = 1.15·VS, where VS = √(2W / ρ·S·CLmax)
+   - mean acceleration at 0.7·VLOF from:
+     - thrust T₀·σ^0.75 (lapsing with speed)
+     - aerodynamic drag
+     - rolling friction μ (by runway condition)
+     - slope
+   - ground roll = (VLOF − wind)² / 2a
+   - plus the airborne segment to 35 ft
+   - +15%
+3. **Landing:**
+   - VREF = 1.3·VS
+   - 3° approach from 50 ft, plus the flare
+   - braking deceleration by condition (dry 3.0, wet 2.0, snow 1.3, ice 0.7 m/s²)
+   - required distance = dry distance ÷ 0.6; wet or contaminated = the larger of that +15% and the actual contaminated distance +15%
+4. **Wind** is counted as 50% of a headwind and 150% of a tailwind, as in certification practice.
+5. **Calibration:** for each type, factor = published reference field length ÷ model result at the reference condition. The references are:
+   - take-off: MTOW, ISA, sea level
+   - landing: MLW, dry, sea level
+
+   The physics therefore only has to get the *changes* with conditions right, not the absolute numbers.
+6. **Max take-off mass:** a binary search between empty weight and MTOW.
+
+It does **not** model engine failure (V1, accelerate-stop), obstacle clearance, flap options or engine flat-rating. For real-world use, always use certified performance data.
+
+---
+
+## Tech stack & architecture
 
 | Layer | Choice |
 | --- | --- |
@@ -47,18 +298,22 @@ Search any of ~4,400 airports worldwide to see its runway layout on a live map, 
 | UI | React 19, Tailwind CSS 4 |
 | Map | MapLibre GL + OpenFreeMap vector tiles (no API key) |
 | Tests | Vitest |
-
-## Architecture
+| CI / hosting | GitHub Actions, Vercel |
 
 ```
-scripts/build-airports.ts   OurAirports CSV → compact JSON (src/data/airports.json)
+scripts/
+  build-airports.ts         OurAirports CSV → compact JSON (src/data/airports.json)
+  screenshots.mjs           README screenshots via the Chrome DevTools Protocol
 src/lib/
-  wind.ts                   wind component maths, runway ranking, parallel-runway grouping
+  wind.ts                   wind components, runway ranking, parallel-runway grouping
   airports.ts               in-memory airport index + search (server-only)
   weather.ts                METAR fetch with `use cache` (5 min)
-  traffic.ts                runway-use detection: approach/departure/roll classification
-  adsb.ts                   ADS-B providers (adsb.lol → OpenSky fallback), cached 15 s
+  adsb.ts                   ADS-B providers (adsb.lol → OpenSky), cached 15 s
+  traffic.ts                approach / departure / roll classification, dead reckoning
+  aircraft.ts               aircraft type data (masses, wing area, thrust, reference lengths)
+  performance.ts            atmosphere, take-off & landing model, calibration, max mass
   geo.ts                    local planar projection for runway geometry
+src/components/             dashboard, map, diagram, traffic, runway table, performance panel
 src/app/
   page.tsx                  home (search + featured airports, static)
   airport/[icao]/page.tsx   dashboard (12 popular airports prerendered, others on demand)
@@ -67,17 +322,6 @@ src/app/
   api/traffic/[icao]        cached ADS-B proxy
 src/i18n/                   typed EN/TR dictionaries + client provider
 ```
-
-### Notes
-
-- **Runway headings come from the threshold geometry, not the published value.** While building the data set I found that the `heading_degT` field in OurAirports is missing, or more than 5° off the threshold geometry, for about 2% of runways (128 of 6,404). For example, LTFM lists 174° for runways that are geometrically 179°. A unit test guards this.
-- **Variable winds (VRB)** are treated as a worst case: full speed as both crosswind and tailwind.
-- **Calm winds** (< 3 kt) prefer the longest runway.
-- **How runway use is detected:** each aircraft's position is projected into every runway end's frame (distance along the extended centreline and offset from it):
-  - **Arrival:** before the threshold, aligned within 20°, close to the centreline, below a generous 3° glide-path envelope, and not climbing.
-  - **Departure:** beyond the far end, aligned, and climbing.
-  - **Parallel runways:** when several runway ends match, the one with the smallest lateral offset wins. This separates parallels such as LTFM 16R/16L.
-- **Two ADS-B sources:** adsb.lol is tried first (no key, open data). OpenSky Network is the automatic fallback, which also helps on networks that filter adsb.lol.
 
 ## Getting started
 
@@ -91,19 +335,20 @@ npm run dev          # http://localhost:3000
 | `npm run dev` | Start the dev server |
 | `npm run build` | Production build |
 | `npm test` | Run unit tests |
+| `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript check |
 | `npm run data:build` | Re-download and rebuild the airport/runway data set |
-| `npm run screenshots` | Re-capture the README screenshots (needs Chrome or Edge) |
+| `npm run screenshots` | Re-capture the README screenshots (needs Chrome or Edge); pass a URL to use a local server |
 
 ## Roadmap
 
 - [x] Airport search, map and runway diagram
 - [x] Live METAR and active runway recommendation
+- [x] English / Turkish interface
+- [x] Deployment (Vercel), CI (GitHub Actions) and screenshots
 - [x] Live aircraft (ADS-B) and observed runway-use detection
-- [ ] Takeoff/landing distance calculator (aircraft type, weight, density altitude, runway condition)
+- [x] Take-off / landing distance calculator
 - [ ] Runway capacity and delay simulation
-- [x] Deployment (Vercel)
-- [x] Screenshots and CI (GitHub Actions)
 
 ## Data sources
 
@@ -111,3 +356,39 @@ npm run dev          # http://localhost:3000
 - Weather: [aviationweather.gov](https://aviationweather.gov/data/api/) METAR API
 - Live aircraft: [adsb.lol](https://adsb.lol/) (ODbL) and [OpenSky Network](https://opensky-network.org/)
 - Map tiles: [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles, © OpenStreetMap contributors
+- Aircraft figures: approximate public manufacturer data. They are used only for calibration, not certified data.
+
+---
+
+## Türkçe özet
+
+**Runway Ops**, dünya genelinde ~4.400 havalimanı için çalışan bir havalimanı operasyon panelidir. Arayüz Türkçe ve İngilizce kullanılabilir.
+
+**Neler yapar:**
+
+1. **Rüzgar ve aktif pist:** Son METAR'dan her pist ucu için karşı, kuyruk ve yan rüzgar bileşenlerini hesaplar ve en uygun pisti önerir.
+2. **Canlı trafik:** ADS-B verisindeki uçakları haritada gösterir ve her birini yaklaşma, kalkış veya pistte olarak sınıflandırır. Böylece gerçekte kullanılan pistleri rüzgar önerisiyle karşılaştırır.
+3. **Kalkış ve iniş performansı:** Seçilen uçak tipi, ağırlık, pist durumu ve hava koşullarında gereken ve mevcut mesafeyi karşılaştırır. V-hızlarını, yoğunluk irtifasını ve azami kalkış ağırlığını verir.
+
+**Siteyi kullanma:**
+
+1. Arama kutusuna ICAO/IATA kodu, havalimanı ya da şehir adı yazın.
+2. Harita, hava durumu ve pist diyagramına bakın.
+3. Canlı trafik panelinde hangi pistlerin kullanıldığını görün.
+4. Pist analizinde rüzgar bileşenlerini inceleyin.
+5. Performans panelinde uçak tipini, ağırlığı, pisti ve pist durumunu seçip sonucu görün. Hava girdileri METAR'dan otomatik dolar; "ya şöyle olsaydı" senaryoları için değiştirebilirsiniz.
+6. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
+
+**Geliştirme sırası:**
+
+1. Veri seti
+2. Rüzgar hesabı
+3. Panel, harita ve diyagram
+4. İki dilli arayüz
+5. Yayın, CI ve ekran görüntüleri
+6. Canlı ADS-B
+7. Performans hesaplayıcı
+
+Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
+
+> ⚠️ Yalnızca eğitim amaçlıdır; operasyonel veya uçuş planlaması amaçlı kullanılamaz.
