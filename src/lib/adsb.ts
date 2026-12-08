@@ -119,7 +119,7 @@ async function fromOpenSkyApi(lat: number, lon: number): Promise<Aircraft[]> {
  * generous limits) and falls back to OpenSky. Cached briefly so many
  * visitors share one upstream request.
  */
-export async function getTraffic(icao: string, lat: number, lon: number): Promise<TrafficSnapshot> {
+export async function getTraffic(icao: string, lat: number, lon: number): Promise<TrafficResult> {
   "use cache";
   cacheLife({ stale: 5, revalidate: 15, expire: 60 });
 
@@ -130,10 +130,22 @@ export async function getTraffic(icao: string, lat: number, lon: number): Promis
   ] as const) {
     try {
       const aircraft = await load(lat, lon);
-      return { icao, source, fetchedAt: new Date().toISOString(), aircraft };
+      return { ok: true, snapshot: { icao, source, fetchedAt: new Date().toISOString(), aircraft } };
     } catch (err) {
-      errors.push(`${source}: ${err instanceof Error ? err.message : String(err)}`);
+      errors.push(`${source}: ${describeError(err)}`);
     }
   }
-  throw new Error(`All ADS-B providers failed — ${errors.join("; ")}`);
+  // Returned rather than thrown so the failure is cached briefly too (no
+  // hammering of providers) and its reason survives production error masking.
+  return { ok: false, errors };
+}
+
+export type TrafficResult = { ok: true; snapshot: TrafficSnapshot } | { ok: false; errors: string[] };
+
+/** Short reason for a failed request, including network-level causes. */
+function describeError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  if (err.name === "TimeoutError") return "timed out";
+  const cause = (err as Error & { cause?: { code?: string; message?: string } }).cause;
+  return cause?.code ?? cause?.message ?? err.message;
 }

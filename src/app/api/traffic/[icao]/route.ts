@@ -5,11 +5,14 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/traffic/
   const { icao } = await params;
   const airport = getAirport(icao);
   if (!airport) return Response.json({ error: "Unknown airport" }, { status: 404 });
-  try {
-    const snapshot = await getTraffic(airport.icao, airport.lat, airport.lon);
-    return Response.json(snapshot);
-  } catch (err) {
-    console.error(`Traffic fetch failed for ${airport.icao}:`, err);
-    return Response.json({ error: "Live traffic is temporarily unavailable" }, { status: 502 });
+
+  const result = await getTraffic(airport.icao, airport.lat, airport.lon);
+  if (!result.ok) {
+    console.error(`Traffic fetch failed for ${airport.icao}: ${result.errors.join("; ")}`);
+    return Response.json(
+      { error: "Live traffic is temporarily unavailable", providers: result.errors },
+      { status: 502 },
+    );
   }
+  return Response.json(result.snapshot);
 }
