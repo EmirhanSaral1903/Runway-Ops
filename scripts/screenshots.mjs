@@ -3,6 +3,7 @@
 //
 // Usage: node scripts/screenshots.mjs [baseUrl]
 //   BROWSER=/path/to/chrome node scripts/screenshots.mjs http://localhost:3000
+//   ONLY=guide-5 node scripts/screenshots.mjs   (only files whose name contains it)
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -154,7 +155,7 @@ async function main() {
 
   try {
     await waitForDebugger();
-    for (const shot of SHOTS) {
+    for (const shot of SHOTS.filter((s) => !process.env.ONLY || s.file.includes(process.env.ONLY))) {
       const target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" })).json();
       const cdp = await connect(target.webSocketDebuggerUrl);
       await cdp.send("Page.enable");
@@ -197,6 +198,8 @@ async function main() {
         expression: `(() => {
           const own = new Set(["HEADER", "MAIN", "FOOTER", "SCRIPT", "NEXT-ROUTE-ANNOUNCER", "NEXTJS-PORTAL"]);
           const extra = [...document.body.children].filter((el) => !own.has(el.tagName) && el.tagName !== "DIV");
+          // Browsers can also inject UI next to <body> (e.g. Edge assistant buttons).
+          extra.push(...[...document.documentElement.children].filter((el) => el.tagName !== "HEAD" && el.tagName !== "BODY"));
           extra.forEach((el) => el.remove());
           return extra.map((el) => el.tagName.toLowerCase()).join(", ");
         })()`,

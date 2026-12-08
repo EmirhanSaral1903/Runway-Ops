@@ -55,7 +55,7 @@ The **Live traffic** panel lists aircraft within 25 NM and what each one is doin
 
 **Observed runway use** counts arrivals and departures per runway end and compares them with the wind-based recommendation (*matches / partly matches / opposite*). When they disagree, it is usually because controllers chose the runway for noise abatement, traffic flow, or a tailwind that is still within limits.
 
-![Live traffic at Istanbul: arrivals on 17L and departures from 17R match the recommendation](docs/screenshots/guide-3-traffic.png)
+![Live traffic at Istanbul: aircraft classified by runway, compared with the wind-based recommendation](docs/screenshots/guide-3-traffic.png)
 
 ### 4. Check the runway analysis
 
