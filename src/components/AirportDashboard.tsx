@@ -95,7 +95,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         </dl>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <section className="overflow-hidden rounded-2xl border border-slate-800 lg:col-span-2">
           <h2 className="sr-only">{t.map.title}</h2>
           <div className="h-[420px] lg:h-full">

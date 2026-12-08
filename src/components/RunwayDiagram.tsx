@@ -11,7 +11,7 @@ interface Props {
 }
 
 const SIZE = 400;
-const PAD = 56;
+const PAD = 92;
 
 /**
  * North-up schematic of the airport's runways, scaled to fit, with the
@@ -141,14 +141,14 @@ export function RunwayDiagram({ airport, activeEnds = [], windDir, windSpeed = 0
           {/* Arrow points in the direction the wind blows towards, drawn from the rim */}
           <line
             x1={SIZE / 2}
-            y1={22}
+            y1={12}
             x2={SIZE / 2}
-            y2={70}
+            y2={38}
             strokeWidth={3}
             className="stroke-sky-400"
           />
           <polygon
-            points={`${SIZE / 2 - 7},66 ${SIZE / 2 + 7},66 ${SIZE / 2},80`}
+            points={`${SIZE / 2 - 7},36 ${SIZE / 2 + 7},36 ${SIZE / 2},50`}
             className="fill-sky-400"
           />
         </g>
