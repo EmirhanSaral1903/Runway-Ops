@@ -32,6 +32,10 @@ Search any of ~4,400 airports worldwide to see its runway layout on a live map, 
   - crosswind/tailwind limit checks
   - the recommended runway, plus every parallel runway used in the same direction (e.g. LTFM 16L/16R/17L/17R/18)
 - **Runway diagram:** a north-up SVG schematic with a wind arrow.
+- **Live traffic (ADS-B)** within 25 NM:
+  - aircraft drawn on the map, rotated to their track and coloured by what they're doing; they move smoothly between 15-second polls by dead reckoning
+  - each aircraft is classified as **on final approach** (with the runway and distance to the threshold), **departing**, **rolling on a runway**, on the ground, or just passing by
+  - **observed vs recommended:** the runway ends actually in use are compared with the wind-based recommendation, which shows when controllers pick a runway for other reasons (noise abatement, traffic flow, a tailwind within limits)
 - **Bilingual UI (EN/TR):** the choice is persisted in a cookie and defaults to the browser language.
 
 ## Tech stack
@@ -52,12 +56,15 @@ src/lib/
   wind.ts                   wind component maths, runway ranking, parallel-runway grouping
   airports.ts               in-memory airport index + search (server-only)
   weather.ts                METAR fetch with `use cache` (5 min)
+  traffic.ts                runway-use detection: approach/departure/roll classification
+  adsb.ts                   ADS-B providers (adsb.lol → OpenSky fallback), cached 15 s
   geo.ts                    local planar projection for runway geometry
 src/app/
   page.tsx                  home (search + featured airports, static)
   airport/[icao]/page.tsx   dashboard (12 popular airports prerendered, others on demand)
   api/airports              search endpoint
   api/metar/[icao]          cached METAR proxy
+  api/traffic/[icao]        cached ADS-B proxy
 src/i18n/                   typed EN/TR dictionaries + client provider
 ```
 
@@ -66,6 +73,11 @@ src/i18n/                   typed EN/TR dictionaries + client provider
 - **Runway headings come from the threshold geometry, not the published value.** While building the data set I found that the `heading_degT` field in OurAirports is missing, or more than 5° off the threshold geometry, for about 2% of runways (128 of 6,404). For example, LTFM lists 174° for runways that are geometrically 179°. A unit test guards this.
 - **Variable winds (VRB)** are treated as a worst case: full speed as both crosswind and tailwind.
 - **Calm winds** (< 3 kt) prefer the longest runway.
+- **How runway use is detected:** each aircraft's position is projected into every runway end's frame (distance along the extended centreline and offset from it):
+  - **Arrival:** before the threshold, aligned within 20°, close to the centreline, below a generous 3° glide-path envelope, and not climbing.
+  - **Departure:** beyond the far end, aligned, and climbing.
+  - **Parallel runways:** when several runway ends match, the one with the smallest lateral offset wins. This separates parallels such as LTFM 16R/16L.
+- **Two ADS-B sources:** adsb.lol is tried first (no key, open data). OpenSky Network is the automatic fallback, which also helps on networks that filter adsb.lol.
 
 ## Getting started
 
@@ -87,7 +99,7 @@ npm run dev          # http://localhost:3000
 
 - [x] Airport search, map and runway diagram
 - [x] Live METAR and active runway recommendation
-- [ ] Live aircraft (ADS-B) on the map
+- [x] Live aircraft (ADS-B) and observed runway-use detection
 - [ ] Takeoff/landing distance calculator (aircraft type, weight, density altitude, runway condition)
 - [ ] Runway capacity and delay simulation
 - [x] Deployment (Vercel)
@@ -97,4 +109,5 @@ npm run dev          # http://localhost:3000
 
 - Airports and runways: [OurAirports](https://ourairports.com/data/) (public domain)
 - Weather: [aviationweather.gov](https://aviationweather.gov/data/api/) METAR API
+- Live aircraft: [adsb.lol](https://adsb.lol/) (ODbL) and [OpenSky Network](https://opensky-network.org/)
 - Map tiles: [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles, © OpenStreetMap contributors

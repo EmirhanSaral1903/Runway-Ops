@@ -33,9 +33,12 @@ export function RunwayDiagram({ airport, activeEnds = [], windDir, windSpeed = 0
   const scale = (SIZE - PAD * 2) / span;
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
+  // Round to 0.01 px: Math.cos/sin can differ in the last bits between the
+  // server (Node) and the browser, which would cause a hydration mismatch.
+  const r2 = (n: number) => Math.round(n * 100) / 100;
   const px = (p: { x: number; y: number }) => ({
-    x: SIZE / 2 + (p.x - cx) * scale,
-    y: SIZE / 2 - (p.y - cy) * scale,
+    x: r2(SIZE / 2 + (p.x - cx) * scale),
+    y: r2(SIZE / 2 - (p.y - cy) * scale),
   });
 
   const showWind = windDir !== null && windDir !== undefined && windSpeed > 0;
@@ -59,6 +62,7 @@ export function RunwayDiagram({ airport, activeEnds = [], windDir, windSpeed = 0
         dist += 14;
         pos = { x: self.x + ux * dist, y: self.y + uy * dist };
       }
+      pos = { x: r2(pos.x), y: r2(pos.y) };
       placed.push(pos);
       labelPos.set(end.ident, pos);
     });

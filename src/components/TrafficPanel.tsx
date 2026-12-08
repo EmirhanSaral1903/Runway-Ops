@@ -1,0 +1,178 @@
+"use client";
+
+import { useI18n } from "@/i18n/I18nProvider";
+import type { Airport } from "@/lib/types";
+import { distanceNm, type Aircraft, type AircraftStatus, type RunwayUseObservation, type TrafficSnapshot } from "@/lib/traffic";
+import { STATUS_COLORS } from "@/lib/statusColors";
+
+interface Props {
+  airport: Airport;
+  snapshot: TrafficSnapshot | null;
+  statuses: Record<string, AircraftStatus>;
+  observation: RunwayUseObservation | null;
+  state: "loading" | "ready" | "error";
+}
+
+const AGREEMENT_STYLES = {
+  match: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  partial: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  mismatch: "border-rose-500/30 bg-rose-500/10 text-rose-300",
+  insufficient: "border-slate-700 bg-slate-800/40 text-slate-400",
+} as const;
+
+const ORDER: Record<AircraftStatus["kind"], number> = { rolling: 0, arrival: 1, departure: 2, ground: 3, airborne: 4 };
+
+export function TrafficPanel({ airport, snapshot, statuses, observation, state }: Props) {
+  const { t, format, locale } = useI18n();
+
+  const rows = (snapshot?.aircraft ?? [])
+    .map((ac) => ({
+      ac,
+      status: statuses[ac.id] ?? ({ kind: "airborne" } as AircraftStatus),
+      dist: distanceNm(airport.lat, airport.lon, ac.lat, ac.lon),
+    }))
+    .sort((a, b) => ORDER[a.status.kind] - ORDER[b.status.kind] || a.dist - b.dist);
+
+  const statusText = (s: AircraftStatus) => {
+    switch (s.kind) {
+      case "arrival":
+        return format(t.traffic.status.arrival, { rwy: s.runwayEnd, nm: s.distanceNm.toFixed(1) });
+      case "departure":
+        return format(t.traffic.status.departure, { rwy: s.runwayEnd });
+      case "rolling":
+        return format(t.traffic.status.rolling, { rwy: s.runwayEnd });
+      default:
+        return t.traffic.status[s.kind];
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="relative flex h-2.5 w-2.5">
+            {state === "ready" && (
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+            )}
+            <span
+              className={`relative inline-flex h-2.5 w-2.5 rounded-full ${state === "error" ? "bg-rose-500" : "bg-emerald-400"}`}
+            />
+          </span>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{t.traffic.title}</h2>
+          {snapshot && (
+            <span className="text-xs text-slate-500">· {format(t.traffic.nearby, { n: snapshot.aircraft.length })}</span>
+          )}
+        </div>
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
+          {(Object.keys(t.traffic.legend) as AircraftStatus["kind"][]).map((k) => (
+            <li key={k} className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full" style={{ background: STATUS_COLORS[k] }} />
+              {t.traffic.legend[k]}
+            </li>
+          ))}
+        </ul>
+      </header>
+
+      {state === "loading" && !snapshot && <p className="text-sm text-slate-500">{t.traffic.loading}</p>}
+      {state === "error" && !snapshot && <p className="text-sm text-rose-400">{t.traffic.error}</p>}
+
+      {snapshot && observation && (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div>
+            <h3 className="mb-2 text-xs uppercase tracking-wider text-slate-500">{t.traffic.observed}</h3>
+            {observation.observed.length > 0 && (
+              <ul className="mb-3 flex flex-wrap gap-2">
+                {observation.observed.map((o) => (
+                  <li key={o.ident} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2">
+                    <div className="font-mono text-xl font-black text-white">{o.ident}</div>
+                    <div className="text-xs text-slate-400">
+                      {[
+                        o.arrivals ? format(t.traffic.arrivals, { n: o.arrivals }) : null,
+                        o.departures ? format(t.traffic.departures, { n: o.departures }) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "–"}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className={`rounded-lg border px-3 py-2 text-sm ${AGREEMENT_STYLES[observation.agreement]}`}>
+              {t.traffic.agreement[observation.agreement]}
+            </p>
+            {(observation.agreement === "mismatch" || observation.agreement === "partial") && (
+              <p className="mt-2 text-xs text-slate-500">{t.traffic.mismatchHint}</p>
+            )}
+            <p className="mt-3 text-xs text-slate-600">
+              {format(t.traffic.source, {
+                source: snapshot.source === "opensky" ? "OpenSky Network" : "adsb.lol",
+                time:
+                  new Date(snapshot.fetchedAt).toLocaleTimeString(locale, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    timeZone: "UTC",
+                  }) + " UTC",
+              })}
+            </p>
+          </div>
+
+          <div className="-mx-5 max-h-80 overflow-auto px-5 lg:mx-0 lg:px-0">
+            {rows.length === 0 ? (
+              <p className="text-sm text-slate-500">{t.traffic.none}</p>
+            ) : (
+              <table className="w-full min-w-[480px] text-sm">
+                <thead className="sticky top-0 bg-slate-900">
+                  <tr className="border-b border-slate-800 text-left text-xs text-slate-500">
+                    <th className="py-2 pr-3 font-medium">{t.traffic.columns.callsign}</th>
+                    <th className="py-2 pr-3 font-medium">{t.traffic.columns.type}</th>
+                    <th className="py-2 pr-3 font-medium">{t.traffic.columns.altitude}</th>
+                    <th className="py-2 pr-3 font-medium">{t.traffic.columns.speed}</th>
+                    <th className="py-2 font-medium">{t.traffic.columns.status}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ ac, status }) => (
+                    <TrafficRow key={ac.id} ac={ac} status={status} label={statusText(status)} locale={locale} />
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TrafficRow({
+  ac,
+  status,
+  label,
+  locale,
+}: {
+  ac: Aircraft;
+  status: AircraftStatus;
+  label: string;
+  locale: string;
+}) {
+  const color = STATUS_COLORS[status.kind];
+  return (
+    <tr className="border-b border-slate-800/60">
+      <td className="py-2 pr-3 font-mono font-bold text-slate-100">{ac.callsign ?? ac.id.toUpperCase()}</td>
+      <td className="py-2 pr-3 font-mono text-slate-400">{ac.type ?? "–"}</td>
+      <td className="py-2 pr-3 text-slate-300">
+        {ac.onGround ? "GND" : ac.altitudeFt !== null ? `${Math.round(ac.altitudeFt).toLocaleString(locale)} ft` : "–"}
+      </td>
+      <td className="py-2 pr-3 text-slate-300">
+        {ac.groundSpeedKt !== null ? `${Math.round(ac.groundSpeedKt)} kt` : "–"}
+      </td>
+      <td className="py-2">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap" style={{ color }}>
+          <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+          {label}
+        </span>
+      </td>
+    </tr>
+  );
+}

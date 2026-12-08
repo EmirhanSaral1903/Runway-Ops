@@ -6,10 +6,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Airport, Metar } from "@/lib/types";
 import { recommendRunway } from "@/lib/wind";
+import { classifyAircraft, observeRunwayUse, type AircraftStatus, type TrafficSnapshot } from "@/lib/traffic";
 import { ftToM } from "@/lib/geo";
 import { RunwayDiagram } from "./RunwayDiagram";
 import { RunwayTable } from "./RunwayTable";
 import { WeatherCard } from "./WeatherCard";
+import { TrafficPanel } from "./TrafficPanel";
+import type { MapTraffic } from "./AirportMap";
 
 // MapLibre touches `window`, so only load it in the browser.
 const AirportMap = dynamic(() => import("./AirportMap").then((m) => m.AirportMap), {
@@ -18,6 +21,40 @@ const AirportMap = dynamic(() => import("./AirportMap").then((m) => m.AirportMap
 });
 
 const REFRESH_MS = 5 * 60 * 1000;
+const TRAFFIC_REFRESH_MS = 15 * 1000;
+
+/** Poll live ADS-B traffic while the tab is visible. */
+function useTraffic(icao: string) {
+  const [data, setData] = useState<{ snapshot: TrafficSnapshot; receivedAt: number } | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch(`/api/traffic/${icao}`);
+        if (!res.ok) throw new Error(String(res.status));
+        const snapshot = (await res.json()) as TrafficSnapshot;
+        if (cancelled) return;
+        setData({ snapshot, receivedAt: Date.now() });
+        setState("ready");
+      } catch {
+        if (!cancelled) setState("error");
+      }
+    };
+    load();
+    const id = setInterval(load, TRAFFIC_REFRESH_MS);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, [icao]);
+
+  return { ...data, state };
+}
 
 export function AirportDashboard({ airport }: { airport: Airport }) {
   const { t, format, locale } = useI18n();
@@ -61,6 +98,24 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
     [hasWind, analysis.active],
   );
 
+  const traffic = useTraffic(airport.icao);
+  const statuses = useMemo(() => {
+    const map: Record<string, AircraftStatus> = {};
+    for (const ac of traffic.snapshot?.aircraft ?? []) map[ac.id] = classifyAircraft(ac, airport);
+    return map;
+  }, [traffic.snapshot, airport]);
+  const observation = useMemo(
+    () => (traffic.snapshot ? observeRunwayUse(Object.values(statuses), activeIdents) : null),
+    [traffic.snapshot, statuses, activeIdents],
+  );
+  const mapTraffic = useMemo<MapTraffic | null>(
+    () =>
+      traffic.snapshot && traffic.receivedAt
+        ? { snapshot: traffic.snapshot, statuses, receivedAt: traffic.receivedAt }
+        : null,
+    [traffic.snapshot, traffic.receivedAt, statuses],
+  );
+
   const elevation =
     airport.elevationFt !== null
       ? `${airport.elevationFt.toLocaleString(locale)} ft (${Math.round(ftToM(airport.elevationFt)).toLocaleString(locale)} m)`
@@ -99,7 +154,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         <section className="overflow-hidden rounded-2xl border border-slate-800 lg:col-span-2">
           <h2 className="sr-only">{t.map.title}</h2>
           <div className="h-[420px] lg:h-full">
-            <AirportMap airport={airport} activeEnds={activeIdents} />
+            <AirportMap airport={airport} activeEnds={activeIdents} traffic={mapTraffic} />
           </div>
         </section>
 
@@ -119,6 +174,16 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
               }
             />
           </section>
+        </div>
+
+        <div className="lg:col-span-3">
+          <TrafficPanel
+            airport={airport}
+            snapshot={traffic.snapshot ?? null}
+            statuses={statuses}
+            observation={observation}
+            state={traffic.state}
+          />
         </div>
 
         <div className="lg:col-span-3">
