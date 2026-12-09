@@ -81,6 +81,9 @@ const en = {
     title: "Airport map",
     diagram: "Runway diagram",
     windFrom: "Wind from {dir}°",
+    openInteractive: "Interactive map",
+    previewNote: "Lightweight preview · 10 NM around the airport",
+    nm: "NM",
   },
   traffic: {
     title: "Live traffic",
@@ -344,6 +347,9 @@ const tr: Dictionary = {
     title: "Havalimanı haritası",
     diagram: "Pist diyagramı",
     windFrom: "Rüzgar {dir}° yönünden",
+    openInteractive: "Etkileşimli harita",
+    previewNote: "Hafif önizleme · havalimanı çevresinde 10 NM",
+    nm: "NM",
   },
   traffic: {
     title: "Canlı trafik",

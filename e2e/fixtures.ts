@@ -34,11 +34,30 @@ export const LTFJ_ARRIVAL = {
   ageSec: 0,
 };
 
+/**
+ * 24 hours of METARs, one every 30 minutes: wind from 060° for the first
+ * 12 hours, then from 240°, so the favoured runway direction changes once.
+ */
+export function metarHistory(icao: string, now = Date.now()) {
+  const start = Math.floor(now / 1_800_000) * 1_800_000 - 24 * 3_600_000;
+  return Array.from({ length: 48 }, (_, i) => ({
+    ...metar(icao),
+    observedAt: new Date(start + (i + 1) * 1_800_000).toISOString(),
+    windDir: i < 24 ? 60 : 240,
+    windSpeedKt: 10 + (i % 5),
+    windGustKt: i === 30 ? 28 : null,
+  }));
+}
+
 /** Mock the weather and traffic APIs and block map tiles. */
 export async function mockApis(page: Page, aircraft: object[] = []) {
   await page.route("**/api/metar/*", (route) => {
     const icao = route.request().url().split("/").pop()!.toUpperCase();
     return route.fulfill({ json: { metar: metar(icao) } });
+  });
+  await page.route("**/api/metar/*/history", (route) => {
+    const icao = route.request().url().split("/").at(-2)!.toUpperCase();
+    return route.fulfill({ json: { metars: metarHistory(icao) } });
   });
   await page.route("**/api/taf/*", (route) => route.fulfill({ json: { taf: null } }));
   await page.route("**/api/traffic/*", (route) => {
@@ -48,6 +67,28 @@ export async function mockApis(page: Page, aircraft: object[] = []) {
     });
   });
   await page.route(/openfreemap\.org/, (route) => route.abort());
+}
+
+/**
+ * Record what the page copies instead of using the system clipboard, which
+ * parallel browsers would share.
+ */
+export async function captureClipboard(page: Page) {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async (text: string) => {
+      (window as unknown as { __copied: string }).__copied = text;
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __copied?: string }).__copied ?? "");
+}
+
+/**
+ * Open an airport page and wait until it is hydrated: the wind history is
+ * fetched on the client, so once it shows, inputs keep what the test sets.
+ */
+export async function openAirport(page: Page, path: string) {
+  await page.goto(path);
+  await page.getByTestId("history-panel").locator("dl").waitFor();
 }
 
 export const test = base.extend<{ mocked: Page }>({

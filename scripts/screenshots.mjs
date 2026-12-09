@@ -66,10 +66,20 @@ const SHOTS = [
     path: "/airport/KDEN",
     locale: "en",
     width: 1440,
-    height: 3400,
+    height: 3800,
     ready: "Runway forecast (TAF)",
     wait: 6000,
     clip: `document.querySelector("[data-testid=forecast-panel]")`,
+  },
+  {
+    file: "guide-4c-history.png",
+    path: "/airport/LTFM",
+    locale: "en",
+    width: 1440,
+    height: 3800,
+    ready: "Runway changes",
+    wait: 2000,
+    clip: `document.querySelector("[data-testid=history-panel]")`,
   },
   {
     file: "guide-5-takeoff.png",
@@ -107,7 +117,7 @@ const SHOTS = [
     path: "/airport/EGLL",
     locale: "en",
     width: 1440,
-    height: 3400,
+    height: 3800,
     ready: "Recommended runway",
     wait: 2000,
     prepare: `
@@ -117,6 +127,20 @@ const SHOTS = [
       await sleep(300);
       setValue(dep, "38");
       await sleep(800);`,
+    clip: `document.querySelector("[data-testid=capacity-panel]")`,
+  },
+  {
+    file: "guide-7b-closure.png",
+    path: "/airport/EGLL",
+    locale: "en",
+    width: 1440,
+    height: 3800,
+    ready: "Recommended runway",
+    wait: 2000,
+    prepare: `
+      const cap = document.querySelector("[data-testid=capacity-panel]");
+      [...cap.querySelectorAll("button[aria-pressed]")].find((b) => b.textContent.includes("09L/27R")).click();
+      await sleep(1200);`,
     clip: `document.querySelector("[data-testid=capacity-panel]")`,
   },
 ];

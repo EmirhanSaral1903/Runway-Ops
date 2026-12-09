@@ -60,8 +60,8 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 - **Rendering:** Next.js 16 App Router with Cache Components. Popular airports are prerendered, and weather is cached on the server (`"use cache"`).
 - **Shared links without losing prerendering:** reading the query string with `useSearchParams` would have made the whole dashboard client-rendered. Instead it is read after hydration with `useSyncExternalStore`, and only the two affected panels are remounted.
 - **Testing:**
-  - 85 unit tests cover the domain logic.
-  - 9 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, and the phone layout.
+  - 95 unit tests cover the domain logic.
+  - 12 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, and the phone layout.
 - **Quality gates:** every push runs lint, typecheck, unit tests, build, end-to-end tests and **Lighthouse CI**.
 - **Bilingual UI:** the Turkish dictionary is type-checked against the English one, so a missing translation is a compile error.
 
@@ -85,9 +85,9 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 
 ## What I would do next
 
-- **Weather history:** a 24-hour wind history and wind rose, plus how runway use changed over the day.
-- **Runway closures:** a "what if this runway is closed?" scenario in the capacity model.
-- **Map performance on phones:** load the WebGL map only when it is needed (for example, a static preview until the user interacts with it).
+Since the first version of this case study, three of these have shipped: a 24-hour wind history with a wind rose, a runway-closure scenario in the capacity model, and a light SVG map preview on phones (main-thread blocking 2.2 s → ~0.8 s).
+
+- **Measure the model against reality:** record, every few minutes, the runway the model recommends and the runway ADS-B shows in use, and publish how often they agree.
 
 ---
 

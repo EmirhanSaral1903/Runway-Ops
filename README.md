@@ -1,7 +1,7 @@
 # Runway Ops
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
-![Unit tests](https://img.shields.io/badge/unit%20tests-85-brightgreen)
+![Unit tests](https://img.shields.io/badge/unit%20tests-95-brightgreen)
 ![E2E tests](https://img.shields.io/badge/e2e%20tests-Playwright-2EAD33)
 ![Lighthouse accessibility](https://img.shields.io/badge/Lighthouse%20a11y-100-brightgreen)
 
@@ -103,6 +103,17 @@ The raw TAF is one click away. In the example below, Denver is expected to turn 
 
 ![Runway forecast at Denver: hour-by-hour strip with two expected runway changes](docs/screenshots/guide-4b-forecast.png)
 
+**Last 24 hours** looks back instead. Every METAR from the past day goes through the same analysis and tower-style rules:
+
+- **Summary:** the number of runway changes, since when the current direction has been favoured, the strongest wind or gust, and the prevailing wind.
+- **Runway direction:** a 24-hour bar coloured by direction (green = same as now), with every change listed.
+- **Wind speed:** wind and gusts over the day.
+- **Wind rose:** how often the wind blew from each direction, split by speed.
+
+In the example below, Istanbul kept runway 27 all day under a south-westerly wind.
+
+![Last 24 hours at Istanbul: no runway change, wind and gust chart, and a wind rose dominated by south-westerly winds](docs/screenshots/guide-4c-history.png)
+
 ### 6. Calculate take-off performance
 
 In **Take-off & landing performance**:
@@ -166,6 +177,16 @@ The results:
 
 ![Capacity simulation at London Heathrow: queue over time, delay vs. demand curve and runway timeline](docs/screenshots/guide-7-capacity.png)
 
+**Close runways** answers "what if this runway is closed for maintenance?". Click a runway to close it:
+
+- **If a runway in the same direction stays open,** traffic stays on it.
+- **Otherwise** traffic moves to the best open runway for the current wind. The panel shows its headwind and crosswind and warns if none is within limits.
+- **The impact box** compares capacity and average delay with all runways open. It turns green when the closure actually helps, which can happen when the wind-based choice was a single runway and traffic moves to parallels.
+
+Closures are part of the share link. In the example, closing 09L/27R at Heathrow cuts capacity from 84/h to 63/h, and the average delay rises from 2.4 to 11.8 minutes.
+
+![Heathrow with 09L/27R closed: capacity 84 → 63/h, average delay 2.4 → 11.8 min](docs/screenshots/guide-7b-closure.png)
+
 ### 9. Share a scenario
 
 The performance and capacity panels both have a **Copy link** button. The link holds every input of that panel:
@@ -184,7 +205,7 @@ When a page is shared on social media or in a chat app, a preview card is shown:
 
 ### 10. Switch language, or use it on a phone
 
-The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones.
+The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones. On a phone the map starts as a light preview (runways, approach lines and live aircraft drawn as SVG), and the **Interactive map** button loads the full map. This keeps about 1 MB of map code and WebGL work off slow devices.
 
 <table>
   <tr>
@@ -208,6 +229,7 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   - limit checks
   - the recommended runway plus parallel runways used in the same direction
 - **Runway diagram:** an SVG schematic with a wind arrow.
+- **Last 24 hours:** runway-direction timeline, wind and gust chart, and wind rose from the past day's METARs.
 - **Runway forecast from the TAF:**
   - an hour-by-hour runway direction and the expected change times
   - BECMG transitions and TEMPO/PROB warnings
@@ -224,6 +246,7 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   - an event-driven model with ICAO wake-turbulence separation; demand, fleet mix, headwind, radar minimum and runway roles as inputs
   - capacity and practical capacity, delay statistics
   - three charts: queue over time, delay vs. demand, runway timeline
+  - runway closure scenario with its impact on capacity and delay
 - **Linked modules:**
   - aircraft on the map or in the traffic table → performance calculator for that type and runway
   - live ADS-B demand → capacity simulation
@@ -231,8 +254,8 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
 - **Social preview images:** generated per airport (runway sketch and facts) and for the home page.
 - **English / Turkish** throughout.
 - **Tested & automated:**
-  - 85 unit tests (Vitest) for the domain logic
-  - 9 end-to-end tests (Playwright) with mocked weather and traffic
+  - 95 unit tests (Vitest) for the domain logic
+  - 12 end-to-end tests (Playwright) with mocked weather and traffic
   - Lighthouse CI on every push
   - GitHub Actions runs lint → typecheck → unit tests → build → end-to-end tests → Lighthouse; deployed on Vercel
 
@@ -404,7 +427,33 @@ The four modules were built separately. This step makes them work as one system.
 > | Airport | Desktop | 85–90 | 100 | 100 | 100 |
 > | Airport | Phone (throttled) | ~72 | 100 | 100 | 100 |
 >
-> The rest of the airport page's cost is drawing the WebGL map on a throttled CPU.
+> The rest of the airport page's cost is drawing the WebGL map on a throttled CPU. (Step 13 replaces the map with a light preview on phones.)
+
+### Step 13 — Wind history, runway closures & a light map on phones
+
+- **Wind history** (`src/lib/history.ts`, `src/components/HistoryPanel.tsx`):
+  - `/api/metar/[icao]/history` returns the last 24 hours of METARs (cached for 10 minutes).
+  - The runway choice with tower-style hysteresis was moved out of the TAF forecast into a shared `chooseRunway`, so the history and the forecast use exactly the same rules.
+  - `runwayHistory` turns the observations into direction segments and changes; `windRose` bins the winds into 16 sectors and 3 speed bands. Both are unit-tested.
+- **Runway closures** (`planWithClosures` in `src/lib/capacity.ts`):
+  - Removes the closed runways. Ends already in use that are still open are kept; otherwise the best open runway for the wind takes over.
+  - It reports the new headwind and crosswind, and whether anything is within limits.
+  - The panel runs the same traffic on all runways for comparison.
+  - Closures are stored in the share link (`closed=09L/27R`).
+- **Light map on phones** (`src/components/MapPreview.tsx`):
+  - On screens narrower than 768 px, an SVG preview replaces MapLibre until it is requested.
+  - The screen class is read with `useSyncExternalStore`. While hydrating it is "unknown", so the map code isn't even downloaded on phones.
+- **Tests:** 10 more unit tests, and 3 more end-to-end tests (history, closure and share link, phone preview).
+
+> **Findings & fixes:**
+> - **Flaky end-to-end tests.** Run many times in parallel, a few tests occasionally failed:
+>   - **Typing before hydration:** a test sometimes changed a select before React had hydrated the page, and hydration reset it. Tests now wait until a client-only panel has loaded.
+>   - **Shared clipboard:** parallel browsers on Windows share the system clipboard. The copied link is now captured inside the page.
+>   - The suite has since passed 144 runs in a row.
+> - **A closure can raise capacity.** At Istanbul with a south-westerly wind, the wind-based choice is the single runway 27. Closing it moves traffic to five parallel north–south runways, and capacity goes *up*. That is correct for the model, so the impact box turns green and explains why, instead of showing an improvement in red.
+> - **Contrast** on the highlighted runway-table row was raised to keep accessibility at 100.
+>
+> **Phone, throttled:** the main-thread blocking time on the airport page fell from about 2.2 s to 0.7–0.85 s. The performance score is 70–83 depending on the airport. The largest element is now the weather card, so the score also depends on how fast the live METAR arrives.
 
 ---
 
@@ -525,7 +574,8 @@ src/lib/
   wind.ts                   wind components, runway ranking, parallel-runway grouping
   airports.ts               in-memory airport index + search (server-only)
   weather.ts                METAR (5 min) and TAF (30 min) fetch with `use cache`
-  taf.ts                    TAF normalisation and hour-by-hour runway forecast
+  taf.ts                    TAF normalisation, shared runway choice (chooseRunway), hour-by-hour forecast
+  history.ts                24-hour runway-direction history and wind rose
   adsb.ts                   ADS-B providers (adsb.lol → OpenSky), cached 15 s
   traffic.ts                approach / departure / roll classification, dead reckoning
   aircraft.ts               aircraft type data (masses, wing area, thrust, reference lengths)
@@ -542,6 +592,7 @@ src/app/
   api/airports              search endpoint
   api/metar/[icao]          cached METAR proxy
   api/taf/[icao]            cached TAF proxy
+  api/metar/[icao]/history  cached 24-hour METAR history
   api/traffic/[icao]        cached ADS-B proxy
 src/i18n/                   typed EN/TR dictionaries + client provider
 ```
@@ -579,8 +630,10 @@ npm run dev          # http://localhost:3000
 - [x] Link the modules: aircraft on the map → its performance, live demand → capacity
 - [x] Shareable scenario links and social preview images
 - [x] End-to-end tests (Playwright), Lighthouse CI, demo GIF and case study
-- [ ] 24-hour wind history and wind rose
-- [ ] Runway closure scenario in the capacity simulation
+- [x] 24-hour wind history and wind rose
+- [x] Runway closure scenario in the capacity simulation
+- [x] Light map preview on phones
+- [ ] Track how often the recommended runway matches the runway actually used
 
 ## Data sources
 
@@ -611,9 +664,9 @@ npm run dev          # http://localhost:3000
 1. Arama kutusuna ICAO/IATA kodu, havalimanı ya da şehir adı yazın.
 2. Harita, hava durumu ve pist diyagramına bakın.
 3. Canlı trafik panelinde hangi pistlerin kullanıldığını görün.
-4. Pist analizinde rüzgar bileşenlerini inceleyin. Pist tahmini panelinde önümüzdeki saatlerde pist değişikliği beklenip beklenmediğini görün.
+4. Pist analizinde rüzgar bileşenlerini inceleyin. **Son 24 saat** panelinde rüzgarın gün içindeki seyrini, rüzgar gülünü ve pist yönü değişikliklerini görün. Pist tahmini panelinde önümüzdeki saatlerde pist değişikliği beklenip beklenmediğini görün.
 5. Performans panelinde uçak tipini, ağırlığı, pisti ve pist durumunu seçip sonucu görün. Hava girdileri METAR'dan otomatik dolar; "ya şöyle olsaydı" senaryoları için değiştirebilirsiniz.
-6. Haritada veya trafik tablosunda bir uçağın **Performans →** düğmesine basın; hesaplayıcı o uçağın tipi ve kullandığı pistle açılır. Kapasite panelinde **Canlı talebi kullan** ile simülasyonu o anki trafikle çalıştırın. Talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin.
+6. Haritada veya trafik tablosunda bir uçağın **Performans →** düğmesine basın; hesaplayıcı o uçağın tipi ve kullandığı pistle açılır. Kapasite panelinde **Canlı talebi kullan** ile simülasyonu o anki trafikle çalıştırın. Talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin. **Pist kapat** bölümünde bir piste tıklayarak bakım senaryosunu deneyin; panel kapasite ve gecikmedeki değişimi gösterir.
 7. Performans veya kapasite panelindeki **Bağlantıyı kopyala** düğmesiyle senaryoyu paylaşın. Bağlantıyı açan kişi aynı değerleri ve aynı sonucu görür. Sayfalar sosyal medyada paylaşıldığında havalimanının pist çizimiyle bir önizleme kartı görünür.
 8. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
 
@@ -631,6 +684,7 @@ npm run dev          # http://localhost:3000
 10. Modüllerin birbirine bağlanması
 11. Paylaşılabilir senaryo bağlantıları ve önizleme görselleri
 12. Uçtan uca testler (Playwright), Lighthouse CI, demo GIF ve vaka çalışması
+13. Rüzgar geçmişi, pist kapatma senaryosu ve telefonda hafif harita
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 

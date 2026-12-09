@@ -1,4 +1,4 @@
-import { LTFJ_ARRIVAL, expect, mockApis, test } from "./fixtures";
+import { LTFJ_ARRIVAL, captureClipboard, expect, mockApis, openAirport, test } from "./fixtures";
 
 test("search finds an airport and opens its dashboard", async ({ mocked: page }) => {
   await page.goto("/");
@@ -21,7 +21,7 @@ test("language switch translates the interface", async ({ mocked: page }) => {
 });
 
 test("performance calculator reacts to the runway condition", async ({ mocked: page }) => {
-  await page.goto("/airport/LTFJ");
+  await openAirport(page, "/airport/LTFJ");
   const panel = page.getByTestId("performance-panel");
   await panel.getByRole("tab", { name: "Landing" }).click();
   await panel.getByLabel("Aircraft type").selectOption("B738");
@@ -49,16 +49,16 @@ test("a shared performance link restores the scenario", async ({ mocked: page })
   await expect(panel).toBeInViewport();
 });
 
-test("copy link round-trips the capacity scenario", async ({ mocked: page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/airport/EGLL");
+test("copy link round-trips the capacity scenario", async ({ mocked: page }) => {
+  const copied = await captureClipboard(page);
+  await openAirport(page, "/airport/EGLL");
   const panel = page.getByTestId("capacity-panel");
   await panel.getByLabel("Fleet mix").selectOption("hub");
   await panel.getByLabel("Radar minimum").selectOption("2.5");
   await panel.getByRole("button", { name: /Copy link/ }).click();
   await expect(panel.getByRole("button", { name: /Link copied/ })).toBeVisible();
 
-  const url = await page.evaluate(() => navigator.clipboard.readText());
+  const url = await copied();
   expect(url).toMatch(/\/airport\/EGLL\?arr=\d+&dep=\d+&fleet=hub&hw=-?\d+&radar=2\.5&roles=.+&seed=1#capacity$/);
 
   await page.goto(url);
@@ -69,7 +69,7 @@ test("copy link round-trips the capacity scenario", async ({ mocked: page, conte
 
 test("an aircraft on final opens the landing calculator for its type", async ({ page }) => {
   await mockApis(page, [LTFJ_ARRIVAL]);
-  await page.goto("/airport/LTFJ");
+  await openAirport(page, "/airport/LTFJ");
 
   const row = page.getByRole("row", { name: /PGT123/ });
   await expect(row).toContainText("24L");
@@ -85,4 +85,35 @@ test("an aircraft on final opens the landing calculator for its type", async ({ 
 test("unknown airports show the not-found page", async ({ mocked: page }) => {
   await page.goto("/airport/ZZZZ");
   await expect(page.getByText("Airport not found")).toBeVisible();
+});
+
+test("wind history shows the runway change and the wind rose", async ({ mocked: page }) => {
+  await openAirport(page, "/airport/LTFJ");
+  const panel = page.getByTestId("history-panel");
+  await expect(panel.getByText("Runway changes")).toBeVisible();
+  await expect(panel.locator("dd").first()).toHaveText("1");
+  await expect(panel.getByText(/06[LR] → 24[LR]/)).toBeVisible();
+  await expect(panel.getByRole("img", { name: "Wind rose" })).toBeVisible();
+  await expect(panel).toContainText("28 kt");
+});
+
+test("closing a runway shows its impact and is kept in the share link", async ({ mocked: page }) => {
+  const copied = await captureClipboard(page);
+  await openAirport(page, "/airport/EGLL");
+  const panel = page.getByTestId("capacity-panel");
+  const first = panel.getByRole("button", { name: "09L/27R" });
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  // The last open runway can't be closed.
+  await expect(panel.getByRole("button", { name: "09R/27L" })).toBeDisabled();
+
+  const impact = panel.getByTestId("closure-impact");
+  await expect(impact).toContainText("Impact of closing 09L/27R");
+  await expect(impact).toContainText("→");
+
+  await panel.getByRole("button", { name: /Copy link/ }).click();
+  const url = await copied();
+  expect(url).toContain("closed=09L/27R");
+  await page.goto(url);
+  await expect(panel.getByRole("button", { name: "09L/27R" })).toHaveAttribute("aria-pressed", "true");
 });

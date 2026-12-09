@@ -26,6 +26,7 @@ import { parseScenario } from "@/lib/scenario";
 import { CapacityPanel } from "./CapacityPanel";
 import { ForecastPanel } from "./ForecastPanel";
 import { HistoryPanel } from "./HistoryPanel";
+import { MapPreview } from "./MapPreview";
 import type { MapTraffic } from "./AirportMap";
 
 // MapLibre touches `window`, so only load it in the browser.
@@ -125,9 +126,31 @@ function useLocationSearch() {
   return useSyncExternalStore(noSubscribe, () => window.location.search, () => "");
 }
 
+const PHONE_QUERY = "(max-width: 767px)";
+const subscribePhone = (cb: () => void) => {
+  const mq = window.matchMedia(PHONE_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+
+/**
+ * "phone" / "large" on the client, "unknown" while hydrating. Phones get a
+ * light SVG preview instead of the WebGL map until it is requested, which
+ * keeps MapLibre (~1 MB of JS plus WebGL work) off slow devices.
+ */
+function useScreenClass() {
+  return useSyncExternalStore(
+    subscribePhone,
+    () => (window.matchMedia(PHONE_QUERY).matches ? "phone" : "large"),
+    () => "unknown" as const,
+  );
+}
+
 export function AirportDashboard({ airport }: { airport: Airport }) {
   const { t, format, locale } = useI18n();
   const search = useLocationSearch();
+  const screen = useScreenClass();
+  const [mapRequested, setMapRequested] = useState(false);
   const scenario = useMemo(() => parseScenario(search), [search]);
   // The hash (#performance / #capacity) is applied before the dashboard has
   // rendered on the client, so scroll to the shared panel once it is there.
@@ -293,10 +316,22 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-800 lg:col-span-2">
           <h2 className="sr-only">{t.map.title}</h2>
           <div className="h-[420px] lg:h-auto lg:min-h-[420px] lg:flex-1">
-            <AirportMap airport={airport} activeEnds={activeIdents} traffic={mapTraffic} onAircraftSelect={mapSelect} />
+            {screen === "unknown" ? (
+              <div className="h-full min-h-[360px] w-full animate-pulse bg-slate-900" />
+            ) : screen === "phone" && !mapRequested ? (
+              <MapPreview
+                airport={airport}
+                activeEnds={activeIdents}
+                traffic={mapTraffic}
+                onOpen={() => setMapRequested(true)}
+                labels={{ open: t.map.openInteractive, note: t.map.previewNote, nm: t.map.nm }}
+              />
+            ) : (
+              <AirportMap airport={airport} activeEnds={activeIdents} traffic={mapTraffic} onAircraftSelect={mapSelect} />
+            )}
           </div>
           {/* Map attribution, rendered with the page rather than by MapLibre after it loads. */}
-          <p className="border-t border-slate-800 bg-slate-950 px-3 py-1 text-right text-[11px] text-slate-400">
+          <p hidden={screen === "phone" && !mapRequested} className="border-t border-slate-800 bg-slate-950 px-3 py-1 text-right text-[11px] text-slate-400">
             <a href="https://maplibre.org/" className="hover:text-sky-300">MapLibre</a> ·{" "}
             <a href="https://openfreemap.org/" className="hover:text-sky-300">© OpenFreeMap</a>{" "}
             <a href="https://www.openmaptiles.org/" className="hover:text-sky-300">© OpenMapTiles</a> · Data{" "}

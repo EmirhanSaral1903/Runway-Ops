@@ -60,8 +60,8 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 - **Sayfa üretimi:** Next.js 16 App Router ve Cache Components. Popüler havalimanları önceden üretilir; hava durumu sunucuda önbelleğe alınır (`"use cache"`).
 - **Önceden üretimi bozmadan paylaşım bağlantısı:** sorgu metnini `useSearchParams` ile okumak tüm paneli tarayıcıda üretilmeye zorlardı. Bunun yerine sayfa açıldıktan sonra `useSyncExternalStore` ile okunuyor ve yalnızca ilgili iki panel yeniden kuruluyor.
 - **Testler:**
-  - 85 birim testi alan mantığını kapsar.
-  - 9 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş ve telefon düzenini kapsar.
+  - 95 birim testi alan mantığını kapsar.
+  - 12 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş ve telefon düzenini kapsar.
 - **Kalite kontrolleri:** her gönderimde lint, tip kontrolü, birim testleri, derleme, uçtan uca testler ve **Lighthouse CI** çalışır.
 - **İki dilli arayüz:** Türkçe sözlük İngilizce sözlüğe göre tip denetiminden geçer; eksik çeviri derleme hatası verir.
 
@@ -85,9 +85,9 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 
 ## Sırada ne var
 
-- **Hava durumu geçmişi:** son 24 saatin rüzgar geçmişi ve rüzgar gülü; pist kullanımının gün içinde nasıl değiştiği.
-- **Pist kapatma:** kapasite modelinde "bu pist kapanırsa ne olur?" senaryosu.
-- **Telefonda harita performansı:** WebGL haritayı yalnızca gerektiğinde yüklemek (örneğin kullanıcı dokunana kadar statik bir önizleme).
+Bu vaka çalışmasının ilk sürümünden bu yana bunlardan üçü eklendi: rüzgar gülüyle birlikte 24 saatlik rüzgar geçmişi, kapasite modelinde pist kapatma senaryosu ve telefonda hafif SVG harita önizlemesi (ana iş parçacığı blokajı 2,2 s → ~0,8 s).
+
+- **Modeli gerçekle ölçmek:** birkaç dakikada bir modelin önerdiği pisti ve ADS-B'de gerçekte kullanılan pisti kaydetmek, ne sıklıkla örtüştüğünü yayımlamak.
 
 ---
 

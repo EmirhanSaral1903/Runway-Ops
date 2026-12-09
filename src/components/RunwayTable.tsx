@@ -126,14 +126,14 @@ export function RunwayTable({ ranked, bestIdent, activeIdents, calm, hasWind }: 
                   <td className="py-2.5 pr-3 font-mono text-slate-300">{fmtHeading(r.end.headingTrue)}°</td>
                   <td className="py-2.5 pr-3 text-slate-300">
                     {r.lengthFt.toLocaleString(locale)} ft
-                    <span className="ml-1 text-xs text-slate-400">
+                    <span className="ml-1 text-xs text-slate-300">
                       ({Math.round(ftToM(r.lengthFt)).toLocaleString(locale)} m)
                     </span>
                   </td>
-                  <td className="py-2.5 pr-3 text-slate-400">{surfaceName(r.surface, locale)}</td>
+                  <td className="py-2.5 pr-3 text-slate-300">{surfaceName(r.surface, locale)}</td>
                   {hasWind && (
                     <>
-                      <td className={`py-2.5 pr-3 font-mono ${hw >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                      <td className={`py-2.5 pr-3 font-mono ${hw >= 0 ? "text-emerald-300" : "text-rose-200"}`}>
                         {hw >= 0 ? `↓ ${hw}` : `↑ ${-hw}`} kt
                       </td>
                       <td className="py-2.5 font-mono text-slate-300">
