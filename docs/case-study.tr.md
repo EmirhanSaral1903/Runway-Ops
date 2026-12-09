@@ -61,8 +61,8 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 - **Sayfa üretimi:** Next.js 16 App Router ve Cache Components. Popüler havalimanları önceden üretilir; hava durumu sunucuda önbelleğe alınır (`"use cache"`).
 - **Önceden üretimi bozmadan paylaşım bağlantısı:** sorgu metnini `useSearchParams` ile okumak tüm paneli tarayıcıda üretilmeye zorlardı. Bunun yerine sayfa açıldıktan sonra `useSyncExternalStore` ile okunuyor ve yalnızca ilgili iki panel yeniden kuruluyor.
 - **Testler:**
-  - 109 birim testi alan mantığını kapsar.
-  - 15 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma ve telefon düzenini kapsar.
+  - 112 birim testi alan mantığını kapsar.
+  - 16 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma ve telefon düzenini kapsar.
 - **Kalite kontrolleri:** her gönderimde lint, tip kontrolü, birim testleri, derleme, uçtan uca testler ve **Lighthouse CI** çalışır.
 - **İki dilli arayüz:** Türkçe sözlük İngilizce sözlüğe göre tip denetiminden geçer; eksik çeviri derleme hatası verir.
 
@@ -71,14 +71,15 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 1. **Ondalık sayılardan kaynaklanan hydration uyuşmazlıkları.** `Math.cos` ile hesaplanan SVG koordinatları Node ile tarayıcı arasında son basamaklarda farklıydı. Pist diyagramında ve grafiklerde 0,01 piksele yuvarlamak sorunu çözdü.
 2. **Makul görünen ama yanlış bir simülasyon.** İlk kapasite tahminleri inandırıcı görünüyordu ama düşüktü. Her uçuş 0. saniyede "hazır" olduğu için kalkışlar hiç boşluk bulamıyordu. **Hatasız çalışan bir model de yanlış olabilir**; artık sonuçları erkenden referans değerlerle karşılaştırıyorum.
 3. **Güvenilmez dış servisler.** ADS-B sağlayıcıları bulut sunucularından zaman zaman zaman aşımına uğruyor; kendi internet sağlayıcım da birini engelliyor. Bu yüzden yedek sağlayıcı, kısa süreli hata önbelleği ve otomatik yeniden deneme eklendi; hatalar fırlatılmak yerine döndürülüyor.
-4. **Şaşırtıcı bir performans darboğazı.** Lighthouse, havalimanı sayfasında mobil LCP'yi 6,7 s ölçtü. "En büyük içerik boyaması" **haritanın telif yazısı** çıktı; MapLibre yüklendikten sonra geç çiziliyordu. Telif yazısını sayfayla birlikte çizmek LCP'yi **0,8 s**'ye indirdi; mobil performans puanı 49'dan 72'ye çıktı.
+4. **Optimize etmeden önce ölç.** Masaüstü puanı 80'e düştüğünde ilk şüpheli, uçakların saniyede bir yeniden çizilmesiydi. Lighthouse'ta harita kodunu engellemek, asıl yükün MapLibre'yi başlatmak olduğunu gösterdi (TBT 2,4 s → 0,6 s). Haritayı ilk kullanıcı etkileşiminde yüklemek puanı yerelde 98–99'a, hava durumu kartındaki bir kayma da düzeltilince CI'da 100'e çıkardı.
+5. **Şaşırtıcı bir performans darboğazı.** Lighthouse, havalimanı sayfasında mobil LCP'yi 6,7 s ölçtü. "En büyük içerik boyaması" **haritanın telif yazısı** çıktı; MapLibre yüklendikten sonra geç çiziliyordu. Telif yazısını sayfayla birlikte çizmek LCP'yi **0,8 s**'ye indirdi; mobil performans puanı 49'dan 72'ye çıktı.
 
 ## Sonuçlar
 
 - **Kapsam:** ~4.400 havalimanı ve 6.404 pist, hepsi için canlı veri.
 - **Lighthouse (masaüstü, Lighthouse CI):**
   - ana sayfa: 100 / 100 / 100 / 100
-  - havalimanı paneli: performans yaklaşık 80–90; erişilebilirlik, iyi uygulamalar ve SEO 100. Kalan yük, Lighthouse'un yazılımsal WebGL'inde MapLibre'nin canlı uçakları yeniden çizmesi.
+  - havalimanı paneli: yerelde performans 98–99 (GitHub'daki Lighthouse CI: 100 (representative run; layout shift 0.005)); erişilebilirlik, iyi uygulamalar ve SEO 100. Harita artık hafif bir önizlemeyle başlıyor ve MapLibre ilk fare hareketi, kaydırma ya da tuş basışında yükleniyor.
 - **Telefon (kısıtlı CPU):**
   - ana sayfa: performans 99
   - havalimanı paneli: performans yaklaşık 72; kalan yük, kısıtlı CPU'da WebGL harita çizimi
@@ -93,7 +94,7 @@ Bu vaka çalışmasının ilk sürümünden bu yana şunlar eklendi:
 - telefonda hafif SVG harita önizlemesi (ana iş parçacığı blokajı 2,2 s → ~0,8 s)
 - TAF'tan saat saat kapasite tahmini
 - ADS-B'den pas geçme tespiti
-- iki havalimanını yan yana karşılaştırma
+- iki havalimanını yan yana karşılaştırma ve 24 saatlik kapasite görünümü
 
 Sırada:
 

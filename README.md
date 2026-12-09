@@ -1,7 +1,7 @@
 # Runway Ops
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
-![Unit tests](https://img.shields.io/badge/unit%20tests-109-brightgreen)
+![Unit tests](https://img.shields.io/badge/unit%20tests-112-brightgreen)
 ![E2E tests](https://img.shields.io/badge/e2e%20tests-Playwright-2EAD33)
 ![Lighthouse accessibility](https://img.shields.io/badge/Lighthouse%20a11y-100-brightgreen)
 
@@ -212,7 +212,7 @@ When a page is shared on social media or in a chat app, a preview card is shown:
 
 ### 10. Switch language, or use it on a phone
 
-The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones. On a phone the map starts as a light preview (runways, approach lines and live aircraft drawn as SVG), and the **Interactive map** button loads the full map. This keeps about 1 MB of map code and WebGL work off slow devices.
+The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones. The map starts as a light preview (runways, approach lines and live aircraft drawn as SVG). On a phone the **Interactive map** button loads the full map; on a larger screen it loads by itself as soon as you move the mouse, scroll or press a key. This keeps about 1 MB of map code and WebGL work off the page until someone is there to use it.
 
 <table>
   <tr>
@@ -230,6 +230,8 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
 - how many of the runways in use are independent, and the capacity they give in this wind
 
 The better value is highlighted, **Swap** flips the columns, and the URL (`?a=LTFM&b=EGLL`) can be shared.
+
+Below the table, **Capacity over the next 24 hours** puts both airports' TAF-based hourly capacity on one chart, so you can see which one has a runway change or a wind problem coming and when.
 
 ![Istanbul and Heathrow compared: runways, wind, runway in use and capacity](docs/screenshots/guide-8-compare.png)
 
@@ -276,8 +278,8 @@ The better value is highlighted, **Swap** flips the columns, and the URL (`?a=LT
 - **Social preview images:** generated per airport (runway sketch and facts) and for the home page.
 - **English / Turkish** throughout.
 - **Tested & automated:**
-  - 109 unit tests (Vitest) for the domain logic
-  - 15 end-to-end tests (Playwright) with mocked weather and traffic
+  - 112 unit tests (Vitest) for the domain logic
+  - 16 end-to-end tests (Playwright) with mocked weather and traffic
   - Lighthouse CI on every push
   - GitHub Actions runs lint → typecheck → unit tests → build → end-to-end tests → Lighthouse; deployed on Vercel
 
@@ -486,8 +488,17 @@ The four modules were built separately. This step makes them work as one system.
 - **Demo GIF** recorded again with the new panels.
 
 > **Findings & fixes:**
-> - **Desktop Lighthouse on the airport page dropped from about 85–90 to about 80.** Profiling showed the new panels cost only a few milliseconds. The long tasks come from MapLibre redrawing the aircraft layer every second, which is slow in Lighthouse's software-rendered WebGL. The new panels made the page longer, so more of these redraws fall into the measured window. The aircraft animation now pauses while the map is off screen or the tab is hidden. That saves real work for users who scroll down; it doesn't change the Lighthouse number, which is measured without scrolling.
+> - **Desktop Lighthouse on the airport page dropped from about 85–90 to about 80.** Profiling showed the new panels cost only a few milliseconds. The long tasks come from MapLibre redrawing the aircraft layer every second, which is slow in Lighthouse's software-rendered WebGL. The aircraft animation now pauses while the map is off screen or the tab is hidden. That saves real work for users who scroll down, but it didn't fix the score (see Step 15).
 > - **Go-arounds with 15-second updates.** The moment of the go-around is usually between two samples, so the rule looks at the whole recent track instead of a single climb reading.
+
+### Step 15 — A faster desktop dashboard & a 24-hour comparison
+
+- **Measuring first:** blocking only the MapLibre chunk in Lighthouse cut the airport page's total blocking time from about 2.4 s to 0.6 s. So the cost was starting the map itself (about 2 s of script plus the first WebGL frames), not the once-a-second redraws. Throttling the redraws alone would not have helped.
+- **The map as a facade:** on desktop the dashboard now starts with the same light SVG preview as phones. MapLibre loads on the first sign of a user: a mouse move, scroll, key press or touch. Lighthouse suggests this pattern for heavy embeds. A visitor gets the full map almost at once, while a page that is only loaded (a crawler, an audit, a background tab) doesn't pay for it. The screenshot script sends a mouse move so README images still show the real map.
+- **Layout shift:** with the blocking time gone, CI showed the next problem: a layout shift of 0.32. The weather card grew when the METAR arrived (slower on CI runners than locally) and pushed the runway diagram and the footer down. The loading state now keeps roughly the loaded card's height; with the METAR delayed by 8 s, the shift is 0.005.
+- **Result:** desktop performance on the airport page went from about 63 to 98–99 locally (total blocking time ~2.4 s → under 70 ms). Lighthouse CI on GitHub: 100 (representative run; layout shift 0.005).
+- **Comparison over 24 hours** (`alignForecasts` in `src/lib/compare.ts`): each airport's TAF goes through the runway forecast and the hourly capacity model, and the two series are lined up on the hours both TAFs cover.
+- **Tests:** 3 more unit tests (aligning forecasts) and 1 more end-to-end test (the comparison chart with mocked TAFs).
 
 ---
 
@@ -711,7 +722,7 @@ npm run dev          # http://localhost:3000
 6. Haritada veya trafik tablosunda bir uçağın **Performans →** düğmesine basın; hesaplayıcı o uçağın tipi ve kullandığı pistle açılır. Kapasite panelinde **Canlı talebi kullan** ile simülasyonu o anki trafikle çalıştırın. Talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin. **Pist kapat** bölümünde bir piste tıklayarak bakım senaryosunu deneyin; panel kapasite ve gecikmedeki değişimi gösterir.
 7. Performans veya kapasite panelindeki **Bağlantıyı kopyala** düğmesiyle senaryoyu paylaşın. Bağlantıyı açan kişi aynı değerleri ve aynı sonucu görür. Sayfalar sosyal medyada paylaşıldığında havalimanının pist çizimiyle bir önizleme kartı görünür.
 8. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
-9. Panelin üstündeki **⇄ Karşılaştır** ile iki havalimanını yan yana karşılaştırın (ör. `/compare?a=LTFM&b=EGLL`).
+9. Panelin üstündeki **⇄ Karşılaştır** ile iki havalimanını yan yana karşılaştırın (ör. `/compare?a=LTFM&b=EGLL`). Tablonun altındaki grafik, iki havalimanının önümüzdeki 24 saatteki kapasitesini TAF'a göre gösterir.
 
 **Geliştirme sırası:**
 
@@ -729,6 +740,7 @@ npm run dev          # http://localhost:3000
 12. Uçtan uca testler (Playwright), Lighthouse CI, demo GIF ve vaka çalışması
 13. Rüzgar geçmişi, pist kapatma senaryosu ve telefonda hafif harita
 14. Saatlik kapasite tahmini, pas geçme tespiti ve havalimanı karşılaştırma
+15. Masaüstünde haritanın ilk etkileşimde yüklenmesi (Lighthouse ~63 → 98–99) ve karşılaştırmaya 24 saatlik kapasite grafiği
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 

@@ -61,8 +61,8 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 - **Rendering:** Next.js 16 App Router with Cache Components. Popular airports are prerendered, and weather is cached on the server (`"use cache"`).
 - **Shared links without losing prerendering:** reading the query string with `useSearchParams` would have made the whole dashboard client-rendered. Instead it is read after hydration with `useSyncExternalStore`, and only the two affected panels are remounted.
 - **Testing:**
-  - 109 unit tests cover the domain logic.
-  - 15 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison and the phone layout.
+  - 112 unit tests cover the domain logic.
+  - 16 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison and the phone layout.
 - **Quality gates:** every push runs lint, typecheck, unit tests, build, end-to-end tests and **Lighthouse CI**.
 - **Bilingual UI:** the Turkish dictionary is type-checked against the English one, so a missing translation is a compile error.
 
@@ -71,14 +71,15 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 1. **Floating-point hydration mismatches.** SVG coordinates computed with `Math.cos` differed in the last bits between Node and the browser. Rounding to 0.01 px fixed it in the runway diagram and the charts.
 2. **A simulation that was wrong in a plausible way.** The first capacity estimates looked believable but were too low. Every flight was "ready" at time 0, so departures never found a gap. **A model that runs without errors can still be wrong**, so I now check against reference values early.
 3. **Unreliable upstream services.** The ADS-B providers sometimes time out from cloud servers, and my own ISP blocks one of them. The client therefore has a fallback provider, short failure caching and automatic retry; errors are returned, not thrown.
-4. **A surprising performance bottleneck.** Lighthouse reported a mobile LCP of 6.7 s on the airport page. The "largest contentful paint" turned out to be the **map's attribution text**, painted late after MapLibre loaded. Rendering the attribution with the page took LCP down to **0.8 s**, and the mobile performance score went from 49 to 72.
+4. **Measure before optimising.** When the desktop score fell to about 80, the obvious suspect was the once-a-second aircraft redraw. Blocking the map chunk in Lighthouse showed the real cost was starting MapLibre at all (TBT 2.4 s → 0.6 s). Loading the map on the first user interaction brought the score to 98–99 locally and 100 on CI, once a layout shift in the weather card was fixed too.
+5. **A surprising performance bottleneck.** Lighthouse reported a mobile LCP of 6.7 s on the airport page. The "largest contentful paint" turned out to be the **map's attribution text**, painted late after MapLibre loaded. Rendering the attribution with the page took LCP down to **0.8 s**, and the mobile performance score went from 49 to 72.
 
 ## Results
 
 - **Coverage:** ~4,400 airports and 6,404 runways, with live data for every one.
 - **Lighthouse (desktop, Lighthouse CI):**
   - home page: 100 / 100 / 100 / 100
-  - airport dashboard: about 80–90 performance; 100 accessibility, best practices and SEO. The remaining cost is MapLibre redrawing live aircraft in Lighthouse's software-rendered WebGL.
+  - airport dashboard: 98–99 performance locally (Lighthouse CI on GitHub: 100 (representative run; layout shift 0.005)); 100 accessibility, best practices and SEO. The map now starts as a light preview and loads MapLibre on the first mouse move, scroll or key press.
 - **Phone (throttled):**
   - home page: 99 performance
   - airport dashboard: about 72 performance; the remainder is WebGL map rendering on a throttled CPU
@@ -93,7 +94,7 @@ Since the first version of this case study, several of these have shipped:
 - a light SVG map preview on phones (main-thread blocking 2.2 s → ~0.8 s)
 - an hour-by-hour capacity forecast from the TAF
 - go-around detection from ADS-B
-- a side-by-side airport comparison
+- a side-by-side airport comparison, with a 24-hour capacity outlook
 
 Still to do:
 
