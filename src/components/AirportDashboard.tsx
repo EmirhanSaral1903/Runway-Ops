@@ -25,6 +25,7 @@ import { matchAircraftType } from "@/lib/aircraft";
 import { parseScenario } from "@/lib/scenario";
 import { CapacityPanel } from "./CapacityPanel";
 import { ForecastPanel } from "./ForecastPanel";
+import { HistoryPanel } from "./HistoryPanel";
 import type { MapTraffic } from "./AirportMap";
 
 // MapLibre touches `window`, so only load it in the browser.
@@ -336,6 +337,10 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
             calm={analysis.calm}
             hasWind={hasWind}
           />
+        </div>
+
+        <div className="lg:col-span-3">
+          <HistoryPanel airport={airport} activeIdents={activeIdents} />
         </div>
 
         <div className="lg:col-span-3">

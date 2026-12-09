@@ -46,3 +46,22 @@ export async function getTaf(icao: string): Promise<Taf | null> {
   const list = JSON.parse(text) as AwcTaf[];
   return list.length ? normalizeTaf(list[0]) : null;
 }
+
+/**
+ * METARs from the last 24 hours, oldest first. New reports arrive every
+ * 30–60 minutes, so a 10-minute cache is enough.
+ */
+export async function getMetarHistory(icao: string): Promise<Metar[]> {
+  "use cache";
+  cacheLife({ stale: 120, revalidate: 600, expire: 1800 });
+
+  const res = await fetch(`${AWC_URL}?ids=${encodeURIComponent(icao)}&format=json&hours=24`, {
+    headers: { "User-Agent": "RunwayOps/0.1 (educational project)" },
+  });
+  if (res.status === 204) return [];
+  if (!res.ok) throw new Error(`aviationweather.gov responded ${res.status}`);
+  const text = await res.text();
+  if (!text.trim()) return [];
+  const list = JSON.parse(text) as AwcMetar[];
+  return list.map(normalizeMetar).sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+}

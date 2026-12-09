@@ -165,6 +165,35 @@ const idents = (list: RunwayEndAnalysis[]) => list.map((a) => a.end.ident);
  * use now (recommended end first). Calm or variable wind and moderate
  * tail/crosswinds keep the current runway, as towers do.
  */
+/**
+ * Runway choice for a wind, given the runway in use before it. Like a tower,
+ * the current runway is kept in calm or variable wind, or while it stays
+ * comfortably usable and the alternative isn't clearly better.
+ */
+export function chooseRunway(runways: Runway[], wind: Wind, prevBest: string | null) {
+  const rec = recommendRunway(runways, wind.dir, wind.speedKt, wind.gustKt);
+  let chosen = rec.best;
+  let active = rec.active;
+  let kept = false;
+  const previous: RunwayEndAnalysis | undefined = prevBest ? rec.ranked.find((r) => r.end.ident === prevBest) : undefined;
+  const comfortable =
+    previous !== undefined &&
+    previous.maxTailwind <= KEEP_TAILWIND_KT &&
+    previous.maxCrosswind <= KEEP_CROSSWIND_KT &&
+    (rec.best?.steady.headwind ?? 0) - previous.steady.headwind <= KEEP_HEADWIND_MARGIN_KT;
+  if (previous && previous.withinLimits && (rec.calm || wind.dir === null || comfortable)) {
+    kept = !rec.calm && wind.dir !== null && !rec.active.includes(previous);
+    chosen = previous;
+    active = activeEnds(rec.ranked, previous);
+  }
+  return { rec, chosen, active, kept };
+}
+
+/** A new direction: the new runway isn't one of the ends already in use. */
+export function sameDirection(best: string | null, prevBest: string | null, prevActive: readonly string[]) {
+  return best === prevBest || (best !== null && prevActive.includes(best));
+}
+
 export function runwayForecast(
   taf: Taf,
   runways: Runway[],
@@ -183,30 +212,11 @@ export function runwayForecast(
       hours.push({ time: t, wind: null, transition, best: prevBest, active: prevActive, calm: false, kept: false, headwindKt: null, crosswindKt: null, temporary: null });
       continue;
     }
-    const rec = recommendRunway(runways, wind.dir, wind.speedKt, wind.gustKt);
-    let chosen = rec.best;
-    let active = rec.active;
-    let kept = false;
-
-    // Keep the current runway in calm or variable wind, or while it stays
-    // comfortably usable and the alternative isn't clearly better.
-    const previous: RunwayEndAnalysis | undefined = prevBest ? rec.ranked.find((r) => r.end.ident === prevBest) : undefined;
-    const comfortable =
-      previous !== undefined &&
-      previous.maxTailwind <= KEEP_TAILWIND_KT &&
-      previous.maxCrosswind <= KEEP_CROSSWIND_KT &&
-      (rec.best?.steady.headwind ?? 0) - previous.steady.headwind <= KEEP_HEADWIND_MARGIN_KT;
-    if (previous && previous.withinLimits && (rec.calm || wind.dir === null || comfortable)) {
-      kept = !rec.calm && wind.dir !== null && !rec.active.includes(previous);
-      chosen = previous;
-      active = activeEnds(rec.ranked, previous);
-    }
+    const { rec, chosen, active, kept } = chooseRunway(runways, wind, prevBest);
 
     const best: string | null = chosen?.end.ident ?? null;
     const activeIds = idents(active);
-    // A new direction: the new runway isn't one of the ends already in use.
-    const sameDirection = best === prevBest || (best !== null && prevActive.includes(best));
-    if (!sameDirection && (prevBest !== null || hours.length > 0)) changes.push({ time: t, from: prevBest, to: best });
+    if (!sameDirection(best, prevBest, prevActive) && (prevBest !== null || hours.length > 0)) changes.push({ time: t, from: prevBest, to: best });
 
     const temp = temporaryWind(taf.groups, t);
     let temporary: HourForecast["temporary"] = null;
