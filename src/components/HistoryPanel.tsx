@@ -98,7 +98,7 @@ export function HistoryPanel({ airport, activeIdents }: Props) {
               label={h.prevailing}
               value={
                 prevailing
-                  ? `${compass[Math.round(prevailing.dir / 45) % 8]} (${String(prevailing.dir).padStart(3, "0")}°) · ${Math.round(prevailing.share * 100)}%`
+                  ? `${compass[Math.round(prevailing.dir / 45) % 8]} (${String(Math.round(prevailing.dir) % 360).padStart(3, "0")}°) · ${Math.round(prevailing.share * 100)}%`
                   : h.calmOnly
               }
             />
