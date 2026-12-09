@@ -222,7 +222,8 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
           <Labeled label={`${mode === "takeoff" ? p.towMass : p.landingMass}: ${kg(mass)}`} wide>
             <input
               type="range"
-              min={ac.oew}
+              // Snap the start to a multiple of the step so round masses (e.g. 60 000 kg) are reachable.
+              min={Math.ceil(ac.oew / 100) * 100}
               max={maxMass}
               step={100}
               value={mass}

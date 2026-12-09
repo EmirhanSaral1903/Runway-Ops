@@ -119,9 +119,23 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
   const scenario = useMemo(() => parseScenario(search), [search]);
   // The hash (#performance / #capacity) is applied before the dashboard has
   // rendered on the client, so scroll to the shared panel once it is there.
+  // Panels above it (forecast, traffic) load later and push it down, so keep
+  // it in place while the layout settles, until the user scrolls themselves.
   useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (search && id) document.getElementById(id)?.scrollIntoView();
+    const el = document.getElementById(window.location.hash.slice(1));
+    if (!search || !el) return;
+    el.scrollIntoView();
+    const observer = new ResizeObserver(() => el.scrollIntoView());
+    observer.observe(document.body);
+    const stop = () => observer.disconnect();
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    events.forEach((e) => window.addEventListener(e, stop, { once: true, passive: true }));
+    const timer = setTimeout(stop, 8000);
+    return () => {
+      stop();
+      clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, stop));
+    };
   }, [search]);
   const [metar, setMetar] = useState<Metar | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
