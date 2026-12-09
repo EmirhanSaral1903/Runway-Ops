@@ -3,7 +3,7 @@
 *Portföy projesi olarak geliştirilmiş bir havalimanı pist operasyon paneli.*
 [Canlı site](https://runway-ops-nu.vercel.app/) · [Kaynak kod](https://github.com/EmirhanSaral1903/Runway-Ops) · [English](case-study.md)
 
-![Demo: arama, panel, canlı trafik, performans hesaplayıcı, kapasite simülasyonu ve paylaşım](demo.gif)
+![Demo: arama, panel, canlı trafik, performans hesaplayıcı, kapasite tahmini, rüzgar geçmişi, pist kapatma, paylaşım ve havalimanı karşılaştırma](demo.gif)
 
 ---
 
@@ -26,9 +26,10 @@ Amaç yalnızca veri göstermek değildi. **Ham havacılık verisini operasyonel
 | --- | --- | --- |
 | Rüzgar ve aktif pist | Hangi pist kullanılmalı? | METAR → her pist ucu için karşı/kuyruk/yan rüzgar, limit kontrolleri, paralel pist gruplama |
 | Pist tahmini | Ne zaman değişecek? | TAF → saatlik hâkim rüzgar → aynı analiz, kule tarzı histerezisle |
-| Canlı trafik | *Gerçekte* hangi pist kullanılıyor? | ADS-B uçakları her piste göre iniş / kalkış / pistte olarak sınıflandırılır |
+| Canlı trafik | *Gerçekte* hangi pist kullanılıyor? | ADS-B uçakları her piste göre iniş / kalkış / pistte olarak sınıflandırılır; pas geçmeler son izden tespit edilir |
 | Performans | Bu uçak bu piste sığar mı? | Fizik modeli (yoğunluk, itki, sürükleme, sürtünme, eğim), tip başına kalibre edilir |
-| Kapasite | Saatte kaç hareket, ne kadar gecikme? | ICAO iz türbülansı ayrımlı olay tabanlı kuyruk simülasyonu |
+| Kapasite | Saatte kaç hareket, ne kadar gecikme? | ICAO iz türbülansı ayrımlı olay tabanlı kuyruk simülasyonu; TAF'tan saat saat |
+| Karşılaştırma | İki havalimanı şu an nasıl karşılaştırılır? | Aynı pist seçimi ve kapasite modeli, yan yana |
 
 Modüller birbirini besler:
 
@@ -60,8 +61,8 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 - **Sayfa üretimi:** Next.js 16 App Router ve Cache Components. Popüler havalimanları önceden üretilir; hava durumu sunucuda önbelleğe alınır (`"use cache"`).
 - **Önceden üretimi bozmadan paylaşım bağlantısı:** sorgu metnini `useSearchParams` ile okumak tüm paneli tarayıcıda üretilmeye zorlardı. Bunun yerine sayfa açıldıktan sonra `useSyncExternalStore` ile okunuyor ve yalnızca ilgili iki panel yeniden kuruluyor.
 - **Testler:**
-  - 95 birim testi alan mantığını kapsar.
-  - 12 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş ve telefon düzenini kapsar.
+  - 109 birim testi alan mantığını kapsar.
+  - 15 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma ve telefon düzenini kapsar.
 - **Kalite kontrolleri:** her gönderimde lint, tip kontrolü, birim testleri, derleme, uçtan uca testler ve **Lighthouse CI** çalışır.
 - **İki dilli arayüz:** Türkçe sözlük İngilizce sözlüğe göre tip denetiminden geçer; eksik çeviri derleme hatası verir.
 
@@ -77,7 +78,7 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 - **Kapsam:** ~4.400 havalimanı ve 6.404 pist, hepsi için canlı veri.
 - **Lighthouse (masaüstü, Lighthouse CI):**
   - ana sayfa: 100 / 100 / 100 / 100
-  - havalimanı paneli: performans yaklaşık 85–90; erişilebilirlik, iyi uygulamalar ve SEO 100
+  - havalimanı paneli: performans yaklaşık 80–90; erişilebilirlik, iyi uygulamalar ve SEO 100. Kalan yük, Lighthouse'un yazılımsal WebGL'inde MapLibre'nin canlı uçakları yeniden çizmesi.
 - **Telefon (kısıtlı CPU):**
   - ana sayfa: performans 99
   - havalimanı paneli: performans yaklaşık 72; kalan yük, kısıtlı CPU'da WebGL harita çizimi
@@ -85,7 +86,16 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 
 ## Sırada ne var
 
-Bu vaka çalışmasının ilk sürümünden bu yana bunlardan üçü eklendi: rüzgar gülüyle birlikte 24 saatlik rüzgar geçmişi, kapasite modelinde pist kapatma senaryosu ve telefonda hafif SVG harita önizlemesi (ana iş parçacığı blokajı 2,2 s → ~0,8 s).
+Bu vaka çalışmasının ilk sürümünden bu yana şunlar eklendi:
+
+- rüzgar gülüyle birlikte 24 saatlik rüzgar geçmişi
+- kapasite modelinde pist kapatma senaryosu
+- telefonda hafif SVG harita önizlemesi (ana iş parçacığı blokajı 2,2 s → ~0,8 s)
+- TAF'tan saat saat kapasite tahmini
+- ADS-B'den pas geçme tespiti
+- iki havalimanını yan yana karşılaştırma
+
+Sırada:
 
 - **Modeli gerçekle ölçmek:** birkaç dakikada bir modelin önerdiği pisti ve ADS-B'de gerçekte kullanılan pisti kaydetmek, ne sıklıkla örtüştüğünü yayımlamak.
 

@@ -1,6 +1,7 @@
 /**
  * Records the README demo GIF (docs/demo.gif) by driving the live site with
- * Playwright: search → dashboard → aircraft → performance → capacity → share.
+ * Playwright: search → dashboard → aircraft → performance → forecast and
+ * history → capacity and runway closure → share → airport comparison.
  *
  *   node scripts/demo-gif.mjs [baseUrl]
  *
@@ -126,6 +127,21 @@ await panel.getByLabel("Runway condition").selectOption("snow");
 await sleep(300);
 await snap(page, 2200);
 
+// 4b. Runway forecast with hourly capacity, then the 24-hour wind history.
+if (await page.getByTestId("capacity-forecast").count()) {
+  await scrollTo(page, "[data-testid=capacity-forecast]");
+  // Panels above may still be loading; settle on the chart before the long frame.
+  await sleep(800);
+  await page.evaluate(() => {
+    const el = document.querySelector("[data-testid=capacity-forecast]");
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: "instant" });
+  });
+  await sleep(300);
+  await snap(page, 2400);
+}
+await scrollTo(page, "[data-testid=history-panel]");
+await snap(page, 2400);
+
 // 5. Capacity simulation: more demand → delays build up.
 await page.evaluate(() => {
   document.getElementById("capacity").scrollIntoView();
@@ -143,10 +159,29 @@ for (let v = start; v <= start + 14; v += 2) {
 }
 await snap(page, 1800);
 
+// 5b. Close a runway and see where the traffic goes.
+// At Istanbul, closing 18/36 takes away the departure runway.
+const closures = cap.locator("button[aria-pressed]");
+const closure = (await cap.getByRole("button", { name: "18/36" }).count()) ? cap.getByRole("button", { name: "18/36" }) : closures.first();
+if (await closure.count()) {
+  await closure.click();
+  await sleep(1000);
+  await page.evaluate(() => document.querySelector("[data-testid=closure-impact]")?.scrollIntoView({ block: "center" }));
+  await sleep(300);
+  await snap(page, 2800);
+}
+
 // 6. Share the scenario.
 await cap.getByRole("button", { name: /Copy link/ }).click();
 await sleep(200);
 await snap(page, 1800);
+
+// 6b. Compare two airports.
+await page.goto(BASE + "/compare?a=LTFM&b=EGLL");
+await page.getByText("movements/h").nth(1).waitFor({ timeout: 20000 });
+await page.evaluate(() => window.scrollTo(0, 160));
+await sleep(500);
+await snap(page, 2800);
 
 // 7. Turkish interface.
 await page.getByRole("radio", { name: "tr" }).click();

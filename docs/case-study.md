@@ -3,7 +3,7 @@
 *An airport runway operations dashboard, built as a portfolio project.*
 [Live site](https://runway-ops-nu.vercel.app/) · [Source](https://github.com/EmirhanSaral1903/Runway-Ops) · [Türkçe](case-study.tr.md)
 
-![Demo: search, dashboard, live traffic, performance calculator, capacity simulation and sharing](demo.gif)
+![Demo: search, dashboard, live traffic, performance calculator, capacity forecast, wind history, runway closure, sharing and airport comparison](demo.gif)
 
 ---
 
@@ -26,9 +26,10 @@ The aim was not just to display data. It was to **turn raw aviation data into op
 | --- | --- | --- |
 | Wind & active runway | Which runway should be in use? | METAR → head/tail/crosswind per runway end, limit checks, parallel-runway grouping |
 | Runway forecast | When will it change? | TAF → hourly prevailing wind → same analysis, with tower-style hysteresis |
-| Live traffic | Which runway is *actually* in use? | ADS-B aircraft classified as arriving / departing / rolling against every runway |
+| Live traffic | Which runway is *actually* in use? | ADS-B aircraft classified as arriving / departing / rolling against every runway; go-arounds detected from the recent track |
 | Performance | Does this aircraft fit this runway? | Physics model (density, thrust, drag, friction, slope), calibrated per type |
-| Capacity | How many movements per hour, and what delay? | Discrete-event queue simulation with ICAO wake-turbulence separation |
+| Capacity | How many movements per hour, and what delay? | Discrete-event queue simulation with ICAO wake-turbulence separation; hour by hour from the TAF |
+| Comparison | How do two airports compare right now? | The same runway choice and capacity model, side by side |
 
 The modules feed each other:
 
@@ -60,8 +61,8 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 - **Rendering:** Next.js 16 App Router with Cache Components. Popular airports are prerendered, and weather is cached on the server (`"use cache"`).
 - **Shared links without losing prerendering:** reading the query string with `useSearchParams` would have made the whole dashboard client-rendered. Instead it is read after hydration with `useSyncExternalStore`, and only the two affected panels are remounted.
 - **Testing:**
-  - 95 unit tests cover the domain logic.
-  - 12 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, and the phone layout.
+  - 109 unit tests cover the domain logic.
+  - 15 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison and the phone layout.
 - **Quality gates:** every push runs lint, typecheck, unit tests, build, end-to-end tests and **Lighthouse CI**.
 - **Bilingual UI:** the Turkish dictionary is type-checked against the English one, so a missing translation is a compile error.
 
@@ -77,7 +78,7 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 - **Coverage:** ~4,400 airports and 6,404 runways, with live data for every one.
 - **Lighthouse (desktop, Lighthouse CI):**
   - home page: 100 / 100 / 100 / 100
-  - airport dashboard: about 85–90 performance; 100 accessibility, best practices and SEO
+  - airport dashboard: about 80–90 performance; 100 accessibility, best practices and SEO. The remaining cost is MapLibre redrawing live aircraft in Lighthouse's software-rendered WebGL.
 - **Phone (throttled):**
   - home page: 99 performance
   - airport dashboard: about 72 performance; the remainder is WebGL map rendering on a throttled CPU
@@ -85,7 +86,16 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 
 ## What I would do next
 
-Since the first version of this case study, three of these have shipped: a 24-hour wind history with a wind rose, a runway-closure scenario in the capacity model, and a light SVG map preview on phones (main-thread blocking 2.2 s → ~0.8 s).
+Since the first version of this case study, several of these have shipped:
+
+- a 24-hour wind history with a wind rose
+- a runway-closure scenario in the capacity model
+- a light SVG map preview on phones (main-thread blocking 2.2 s → ~0.8 s)
+- an hour-by-hour capacity forecast from the TAF
+- go-around detection from ADS-B
+- a side-by-side airport comparison
+
+Still to do:
 
 - **Measure the model against reality:** record, every few minutes, the runway the model recommends and the runway ADS-B shows in use, and publish how often they agree.
 

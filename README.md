@@ -1,7 +1,7 @@
 # Runway Ops
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
-![Unit tests](https://img.shields.io/badge/unit%20tests-95-brightgreen)
+![Unit tests](https://img.shields.io/badge/unit%20tests-109-brightgreen)
 ![E2E tests](https://img.shields.io/badge/e2e%20tests-Playwright-2EAD33)
 ![Lighthouse accessibility](https://img.shields.io/badge/Lighthouse%20a11y-100-brightgreen)
 
@@ -13,9 +13,9 @@ Runway Ops brings six things together for any of ~4,400 airports worldwide:
 
 1. **Wind & active runway:** the latest METAR is broken down into headwind, tailwind and crosswind for every runway end, and the best runway direction is recommended.
 2. **Runway forecast:** the official TAF is turned into an hour-by-hour runway direction, showing when a runway change is expected.
-3. **Live traffic:** ADS-B aircraft are drawn on the map, and each one is classified as arriving, departing or rolling. This shows which runways are *actually* in use, which is then compared with the recommendation.
+3. **Live traffic:** ADS-B aircraft are drawn on the map, and each one is classified as arriving, departing or rolling. This shows which runways are *actually* in use, which is then compared with the recommendation. Go-arounds are detected while the page is open.
 4. **Take-off & landing performance:** a calibrated physics model works out whether a given aircraft type and weight fits each runway in the current weather.
-5. **Capacity & delay simulation:** an event-driven queue model with ICAO wake-turbulence separation shows how many movements per hour the runways in use can handle and how delays build up as demand grows.
+5. **Capacity & delay simulation:** an event-driven queue model with ICAO wake-turbulence separation shows how many movements per hour the runways in use can handle and how delays build up as demand grows. Fed with the TAF, it also shows how capacity will change hour by hour.
 6. **Bilingual interface:** English and Turkish.
 
 The modules are connected:
@@ -23,10 +23,11 @@ The modules are connected:
 - Click an aircraft on the map to open the performance calculator for its type, set to landing or take-off on the runway it is using.
 - The capacity simulation can take its demand from the live traffic.
 - Performance and capacity scenarios can be shared as links, and every page has its own social preview image.
+- Any two airports can be compared side by side.
 
 > ⚠️ Educational project. Not for operational, navigational or flight-planning use.
 
-![Demo: searching for Istanbul, the dashboard with live traffic, opening the performance calculator from an aircraft, a snow-covered runway, the capacity simulation, copying a share link and switching to Turkish](docs/demo.gif)
+![Demo: searching for Istanbul, the dashboard with live traffic, opening the performance calculator from an aircraft, a snow-covered runway, the hourly capacity forecast, the 24-hour wind history, the capacity simulation with a runway closure, copying a share link, comparing two airports and switching to Turkish](docs/demo.gif)
 
 📄 **Case study:** [the problem, the approach, the hard parts and the results](docs/case-study.md) · [Türkçe](docs/case-study.tr.md)
 
@@ -76,6 +77,8 @@ Aircraft whose type the calculator models (A320/A321 family, 737, A220, E-Jets, 
 
 Mass isn't broadcast over ADS-B, so it starts at a typical value.
 
+**Go-arounds (last hour)** lists aircraft that were on a short final (within 4 NM and below 1,500 ft) and then climbed away without landing, with the runway, the lowest height seen and the time. Detection runs in the browser on the 15-second updates, so it only covers the time the page has been open.
+
 ![Live traffic at Istanbul: aircraft classified by runway, compared with the wind-based recommendation](docs/screenshots/guide-3-traffic.png)
 
 ### 4. Check the runway analysis
@@ -102,6 +105,10 @@ The recommended end is highlighted, along with any parallel runways used in the 
 The raw TAF is one click away. In the example below, Denver is expected to turn from 16R to 25 at 15Z, and then to 34L at 17Z when the wind strengthens to 320°/20 kt gusting 30.
 
 ![Runway forecast at Denver: hour-by-hour strip with two expected runway changes](docs/screenshots/guide-4b-forecast.png)
+
+**Runway capacity by hour** runs each forecast hour's runways and headwind through the capacity simulation (short-haul fleet, balanced arrivals and departures, 3 NM radar minimum). An hour with a runway change loses 15 minutes while traffic turns around, and an hour with no runway within limits has no capacity. The summary names the lowest hour. In the Denver example below, the dip at 04Z is the change to 16R, and capacity falls from 18Z, when the forecast wind leaves fewer runways usable.
+
+![Runway capacity by hour at Denver: about 170 movements an hour, a dip at the runway change and a drop from 18Z](docs/screenshots/guide-4d-capacity-forecast.png)
 
 **Last 24 hours** looks back instead. Every METAR from the past day goes through the same analysis and tower-style rules:
 
@@ -214,6 +221,18 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   </tr>
 </table>
 
+### 11. Compare two airports
+
+**⇄ Compare** on any dashboard opens [`/compare`](https://runway-ops-nu.vercel.app/compare?a=LTFM&b=EGLL) with that airport filled in; pick the other one with the search box. The table shows, for both airports at once:
+
+- the number of runways, the longest runway and the elevation
+- the current wind, the runway the wind favours, and its headwind and crosswind
+- how many of the runways in use are independent, and the capacity they give in this wind
+
+The better value is highlighted, **Swap** flips the columns, and the URL (`?a=LTFM&b=EGLL`) can be shared.
+
+![Istanbul and Heathrow compared: runways, wind, runway in use and capacity](docs/screenshots/guide-8-compare.png)
+
 ---
 
 ## Features
@@ -238,6 +257,7 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   - arrival, departure and runway-roll detection
   - runway use observed from traffic compared with the wind-based recommendation
   - smooth movement between 15-second updates
+  - go-around detection
 - **Take-off & landing calculator:**
   - 10 aircraft types; mass, runway, runway condition, temperature, QNH and wind as inputs
   - required vs. available distance, V-speeds and density altitude
@@ -247,6 +267,8 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   - capacity and practical capacity, delay statistics
   - three charts: queue over time, delay vs. demand, runway timeline
   - runway closure scenario with its impact on capacity and delay
+  - hourly capacity forecast from the TAF
+- **Airport comparison:** two airports side by side, with runways, current runway use and capacity.
 - **Linked modules:**
   - aircraft on the map or in the traffic table → performance calculator for that type and runway
   - live ADS-B demand → capacity simulation
@@ -254,8 +276,8 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
 - **Social preview images:** generated per airport (runway sketch and facts) and for the home page.
 - **English / Turkish** throughout.
 - **Tested & automated:**
-  - 95 unit tests (Vitest) for the domain logic
-  - 12 end-to-end tests (Playwright) with mocked weather and traffic
+  - 109 unit tests (Vitest) for the domain logic
+  - 15 end-to-end tests (Playwright) with mocked weather and traffic
   - Lighthouse CI on every push
   - GitHub Actions runs lint → typecheck → unit tests → build → end-to-end tests → Lighthouse; deployed on Vercel
 
@@ -455,6 +477,18 @@ The four modules were built separately. This step makes them work as one system.
 >
 > **Phone, throttled:** the main-thread blocking time on the airport page fell from about 2.2 s to 0.7–0.85 s. The performance score is 70–83 depending on the airport. The largest element is now the weather card, so the score also depends on how fast the live METAR arrives.
 
+### Step 14 — Capacity forecast, go-arounds & airport comparison
+
+- **Hourly capacity forecast** (`src/lib/capacityForecast.ts`): every TAF hour's runways and headwind go through `saturationCapacity`. Hours with the same runways and a similar headwind (rounded to 5 kt) share one simulation, so a 30-hour forecast needs only a handful. A runway-change hour loses 15 minutes. The chart sits under the runway forecast strip.
+- **Go-around detection** (`src/lib/goaround.ts`): the traffic hook keeps the last 10 minutes of samples per aircraft (status, height above the airport, vertical rate). A go-around is an arrival seen within 4 NM and below 1,500 ft that, within 6 minutes, climbs at 500 ft/min or more and gains at least 300 ft over its lowest point, with no on-ground sample in between (that would be a landing). Each aircraft is listed once per approach.
+- **Airport comparison** (`/compare`, `src/lib/compare.ts`, `src/components/CompareView.tsx`): the query string is read inside a Suspense boundary, so the page shell is still prerendered. Each side fetches its own METAR; the capacity uses the same wind-based runway choice and simulation as the dashboard.
+- **Tests:** 14 more unit tests (capacity forecast, go-around rules, comparison) and 3 more end-to-end tests (comparison page with swap and search, dashboard link, comparison on a phone).
+- **Demo GIF** recorded again with the new panels.
+
+> **Findings & fixes:**
+> - **Desktop Lighthouse on the airport page dropped from about 85–90 to about 80.** Profiling showed the new panels cost only a few milliseconds. The long tasks come from MapLibre redrawing the aircraft layer every second, which is slow in Lighthouse's software-rendered WebGL. The new panels made the page longer, so more of these redraws fall into the measured window. The aircraft animation now pauses while the map is off screen or the tab is hidden. That saves real work for users who scroll down; it doesn't change the Lighthouse number, which is measured without scrolling.
+> - **Go-arounds with 15-second updates.** The moment of the go-around is usually between two samples, so the rule looks at the whole recent track instead of a single climb reading.
+
 ---
 
 ## How it works
@@ -581,6 +615,9 @@ src/lib/
   aircraft.ts               aircraft type data (masses, wing area, thrust, reference lengths)
   performance.ts            atmosphere, take-off & landing model, calibration, max mass
   capacity.ts               runway capacity & delay simulation (event-driven, ICAO wake separation)
+  capacityForecast.ts       hour-by-hour capacity from the TAF runway forecast
+  goaround.ts               go-around detection from successive ADS-B samples
+  compare.ts                side-by-side airport summary (runway use and capacity in the current wind)
   geo.ts                    local planar projection for runway geometry
   scenario.ts               shareable scenario links (query string ↔ panel inputs)
   og/card.tsx               shared parts of the social preview images
@@ -588,6 +625,7 @@ src/components/             dashboard, map, diagram, traffic, runway table, perf
 src/app/
   page.tsx                  home (search + featured airports, static)
   airport/[icao]/page.tsx   dashboard (12 popular airports prerendered, others on demand)
+  compare/page.tsx          airport comparison (?a=LTFM&b=EGLL)
   opengraph-image.tsx       social preview images (home and airport/[icao])
   api/airports              search endpoint
   api/metar/[icao]          cached METAR proxy
@@ -633,6 +671,9 @@ npm run dev          # http://localhost:3000
 - [x] 24-hour wind history and wind rose
 - [x] Runway closure scenario in the capacity simulation
 - [x] Light map preview on phones
+- [x] Hourly capacity forecast from the TAF
+- [x] Go-around detection from ADS-B
+- [x] Airport comparison
 - [ ] Track how often the recommended runway matches the runway actually used
 
 ## Data sources
@@ -655,20 +696,22 @@ npm run dev          # http://localhost:3000
 
 1. **Rüzgar ve aktif pist:** Son METAR'dan her pist ucu için karşı, kuyruk ve yan rüzgar bileşenlerini hesaplar ve en uygun pisti önerir.
 2. **Pist tahmini:** Resmî meydan tahminini (TAF) saat saat pist yönüne çevirir ve pist değişikliğinin ne zaman bekleneceğini gösterir.
-3. **Canlı trafik:** ADS-B verisindeki uçakları haritada gösterir ve her birini yaklaşma, kalkış veya pistte olarak sınıflandırır. Böylece gerçekte kullanılan pistleri rüzgar önerisiyle karşılaştırır.
+3. **Canlı trafik:** ADS-B verisindeki uçakları haritada gösterir ve her birini yaklaşma, kalkış veya pistte olarak sınıflandırır. Böylece gerçekte kullanılan pistleri rüzgar önerisiyle karşılaştırır. Sayfa açıkken pas geçmeleri (go-around) de tespit eder.
 4. **Kalkış ve iniş performansı:** Seçilen uçak tipi, ağırlık, pist durumu ve hava koşullarında gereken ve mevcut mesafeyi karşılaştırır. V-hızlarını, yoğunluk irtifasını ve azami kalkış ağırlığını verir.
-5. **Kapasite ve gecikme simülasyonu:** ICAO iz türbülansı ayrımlarıyla çalışan olay tabanlı bir kuyruk modelidir. Kullanılan pistlerin saatte kaç hareket kaldırabildiğini ve talep arttıkça gecikmenin nasıl büyüdüğünü gösterir. Grafikler: bekleyen uçaklar, talebe göre gecikme eğrisi ve pist zaman çizelgesi.
+5. **Kapasite ve gecikme simülasyonu:** ICAO iz türbülansı ayrımlarıyla çalışan olay tabanlı bir kuyruk modelidir. Kullanılan pistlerin saatte kaç hareket kaldırabildiğini ve talep arttıkça gecikmenin nasıl büyüdüğünü gösterir. Grafikler: bekleyen uçaklar, talebe göre gecikme eğrisi ve pist zaman çizelgesi. TAF'tan saat saat kapasite tahmini de çıkarır.
+6. **Havalimanı karşılaştırma:** İki havalimanının pistlerini, rüzgara göre kullanılan pistini ve bu rüzgardaki kapasitesini yan yana gösterir.
 
 **Siteyi kullanma:**
 
 1. Arama kutusuna ICAO/IATA kodu, havalimanı ya da şehir adı yazın.
 2. Harita, hava durumu ve pist diyagramına bakın.
 3. Canlı trafik panelinde hangi pistlerin kullanıldığını görün.
-4. Pist analizinde rüzgar bileşenlerini inceleyin. **Son 24 saat** panelinde rüzgarın gün içindeki seyrini, rüzgar gülünü ve pist yönü değişikliklerini görün. Pist tahmini panelinde önümüzdeki saatlerde pist değişikliği beklenip beklenmediğini görün.
+4. Pist analizinde rüzgar bileşenlerini inceleyin. **Son 24 saat** panelinde rüzgarın gün içindeki seyrini, rüzgar gülünü ve pist yönü değişikliklerini görün. Pist tahmini panelinde önümüzdeki saatlerde pist değişikliği beklenip beklenmediğini ve saatlik kapasitenin nasıl değişeceğini görün.
 5. Performans panelinde uçak tipini, ağırlığı, pisti ve pist durumunu seçip sonucu görün. Hava girdileri METAR'dan otomatik dolar; "ya şöyle olsaydı" senaryoları için değiştirebilirsiniz.
 6. Haritada veya trafik tablosunda bir uçağın **Performans →** düğmesine basın; hesaplayıcı o uçağın tipi ve kullandığı pistle açılır. Kapasite panelinde **Canlı talebi kullan** ile simülasyonu o anki trafikle çalıştırın. Talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin. **Pist kapat** bölümünde bir piste tıklayarak bakım senaryosunu deneyin; panel kapasite ve gecikmedeki değişimi gösterir.
 7. Performans veya kapasite panelindeki **Bağlantıyı kopyala** düğmesiyle senaryoyu paylaşın. Bağlantıyı açan kişi aynı değerleri ve aynı sonucu görür. Sayfalar sosyal medyada paylaşıldığında havalimanının pist çizimiyle bir önizleme kartı görünür.
 8. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
+9. Panelin üstündeki **⇄ Karşılaştır** ile iki havalimanını yan yana karşılaştırın (ör. `/compare?a=LTFM&b=EGLL`).
 
 **Geliştirme sırası:**
 
@@ -685,6 +728,7 @@ npm run dev          # http://localhost:3000
 11. Paylaşılabilir senaryo bağlantıları ve önizleme görselleri
 12. Uçtan uca testler (Playwright), Lighthouse CI, demo GIF ve vaka çalışması
 13. Rüzgar geçmişi, pist kapatma senaryosu ve telefonda hafif harita
+14. Saatlik kapasite tahmini, pas geçme tespiti ve havalimanı karşılaştırma
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 
