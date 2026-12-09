@@ -1,0 +1,88 @@
+import { LTFJ_ARRIVAL, expect, mockApis, test } from "./fixtures";
+
+test("search finds an airport and opens its dashboard", async ({ mocked: page }) => {
+  await page.goto("/");
+  const search = page.getByRole("main").getByRole("combobox", { name: "Search airports" });
+  await search.fill("sabiha");
+  await page.getByRole("option", { name: /LTFJ/ }).click();
+
+  await expect(page).toHaveURL(/\/airport\/LTFJ$/);
+  await expect(page.getByRole("heading", { level: 1, name: "LTFJ" })).toBeVisible();
+  // The mocked METAR (240/12) makes runway 24 the recommended direction.
+  await expect(page.getByTestId("performance-panel").getByLabel(/^Runway(?! condition)/)).toHaveValue("24L");
+});
+
+test("language switch translates the interface", async ({ mocked: page }) => {
+  await page.goto("/");
+  await page.getByRole("radio", { name: "tr" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hangi pist kullanılıyor — ve neden?");
+  await page.getByRole("radio", { name: "en" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which runway is in use — and why?");
+});
+
+test("performance calculator reacts to the runway condition", async ({ mocked: page }) => {
+  await page.goto("/airport/LTFJ");
+  const panel = page.getByTestId("performance-panel");
+  await panel.getByRole("tab", { name: "Landing" }).click();
+  await panel.getByLabel("Aircraft type").selectOption("B738");
+
+  const required = panel.getByText(/^Landing distance required/).locator("..");
+  await expect(required).toContainText("m");
+  const dry = await required.innerText();
+
+  await panel.getByLabel("Runway condition").selectOption("ice");
+  await expect(required).not.toHaveText(dry);
+  await expect(panel).toContainText(/OK|Marginal|Too short/);
+});
+
+test("a shared performance link restores the scenario", async ({ mocked: page }) => {
+  await page.goto("/airport/LTFJ?mode=landing&ac=B738&mass=60000&rwy=24R&cond=wet&oat=30&qnh=1005&wdir=200&wspd=8#performance");
+  const panel = page.getByTestId("performance-panel");
+
+  await expect(panel.getByText("Opened from a shared link")).toBeVisible();
+  await expect(panel.getByRole("tab", { name: "Landing" })).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByLabel("Aircraft type")).toHaveValue("B738");
+  await expect(panel.getByLabel(/^Runway(?! condition)/)).toHaveValue("24R");
+  await expect(panel.getByLabel("Runway condition")).toHaveValue("wet");
+  await expect(panel.getByRole("slider")).toHaveValue("60000");
+  await expect(panel.getByLabel("Temperature")).toHaveValue("30");
+  await expect(panel).toBeInViewport();
+});
+
+test("copy link round-trips the capacity scenario", async ({ mocked: page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/airport/EGLL");
+  const panel = page.getByTestId("capacity-panel");
+  await panel.getByLabel("Fleet mix").selectOption("hub");
+  await panel.getByLabel("Radar minimum").selectOption("2.5");
+  await panel.getByRole("button", { name: /Copy link/ }).click();
+  await expect(panel.getByRole("button", { name: /Link copied/ })).toBeVisible();
+
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(url).toMatch(/\/airport\/EGLL\?arr=\d+&dep=\d+&fleet=hub&hw=-?\d+&radar=2\.5&roles=.+&seed=1#capacity$/);
+
+  await page.goto(url);
+  await expect(panel.getByText("Opened from a shared link")).toBeVisible();
+  await expect(panel.getByLabel("Fleet mix")).toHaveValue("hub");
+  await expect(panel.getByLabel("Radar minimum")).toHaveValue("2.5");
+});
+
+test("an aircraft on final opens the landing calculator for its type", async ({ page }) => {
+  await mockApis(page, [LTFJ_ARRIVAL]);
+  await page.goto("/airport/LTFJ");
+
+  const row = page.getByRole("row", { name: /PGT123/ });
+  await expect(row).toContainText("24L");
+  await row.getByRole("button", { name: /Performance/ }).click();
+
+  const panel = page.getByTestId("performance-panel");
+  await expect(panel.getByText(/Opened for PGT123 \(A321\), modelled as Airbus A321neo/)).toBeVisible();
+  await expect(panel.getByRole("tab", { name: "Landing" })).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByLabel(/^Runway(?! condition)/)).toHaveValue("24L");
+  await expect(panel).toBeInViewport();
+});
+
+test("unknown airports show the not-found page", async ({ mocked: page }) => {
+  await page.goto("/airport/ZZZZ");
+  await expect(page.getByText("Airport not found")).toBeVisible();
+});

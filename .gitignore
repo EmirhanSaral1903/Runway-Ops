@@ -42,3 +42,9 @@ next-env.d.ts
 
 # copied from node_modules by scripts/copy-maplibre-worker.mjs
 /public/maplibre-gl-worker.mjs
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
