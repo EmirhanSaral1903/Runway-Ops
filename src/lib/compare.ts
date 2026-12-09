@@ -74,3 +74,27 @@ export function larger(a: number | null, b: number | null): Better {
   if (a === null || b === null || a === b) return null;
   return a > b ? "a" : "b";
 }
+
+/**
+ * Two hour-by-hour capacity forecasts on a common time axis: only the hours
+ * both TAFs cover, at most `hours` of them.
+ */
+export function alignForecasts(
+  a: readonly { time: number; capacity: number }[],
+  b: readonly { time: number; capacity: number }[],
+  hours = 24,
+): { time: number[]; a: number[]; b: number[] } {
+  const byTime = new Map(b.map((h) => [h.time, h.capacity]));
+  const time: number[] = [];
+  const va: number[] = [];
+  const vb: number[] = [];
+  for (const h of a) {
+    const other = byTime.get(h.time);
+    if (other === undefined) continue;
+    time.push(h.time);
+    va.push(h.capacity);
+    vb.push(other);
+    if (time.length === hours) break;
+  }
+  return { time, a: va, b: vb };
+}

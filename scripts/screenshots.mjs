@@ -96,8 +96,8 @@ const SHOTS = [
     path: "/compare?a=LTFM&b=EGLL",
     locale: "en",
     width: 1280,
-    height: 1100,
-    ready: "movements/h",
+    height: 1700,
+    ready: "Lowest: LTFM",
     wait: 1500,
     clip: `document.querySelector("main")`,
   },
@@ -255,6 +255,9 @@ async function main() {
         if (Date.now() > deadline) throw new Error(`Timed out waiting for "${shot.ready}" on ${shot.path}`);
         await sleep(300);
       }
+      // On larger screens the interactive map loads on the first user input;
+      // a mouse move stands in for the visitor.
+      if (!shot.mobile) await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 4, y: 4 });
       await sleep(shot.wait ?? 8000);
 
       if (shot.prepare) {

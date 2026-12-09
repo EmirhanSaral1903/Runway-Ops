@@ -303,6 +303,12 @@ const en = {
     weatherError: "Weather is unavailable for one of the airports.",
     note: "Capacity: balanced arrivals and departures, short-haul fleet mix, 3 NM radar separation, using the wind-based runway choice.",
     open: "Compare",
+    forecast: {
+      title: "Capacity over the next 24 hours (TAF)",
+      lowest: "Lowest: {a} {capA}/h at {timeA}, {b} {capB}/h at {timeB}.",
+      note: "Each airport's TAF runway forecast goes through the same capacity simulation as above. An hour with a runway change loses 15 minutes; an hour with no runway within limits has no capacity. Only the hours both TAFs cover are shown.",
+      unavailable: "A TAF is not available for one of the airports.",
+    },
   },
   share: {
     copy: "Copy link",
@@ -613,6 +619,12 @@ const tr: Dictionary = {
     weatherError: "Havalimanlarından biri için hava durumu alınamadı.",
     note: "Kapasite: dengeli iniş ve kalkış, kısa mesafe filo karışımı, 3 NM radar ayrımı; pist seçimi rüzgara göre.",
     open: "Karşılaştır",
+    forecast: {
+      title: "Önümüzdeki 24 saatte kapasite (TAF)",
+      lowest: "En düşük: {a} {timeA} saatinde saatte {capA}, {b} {timeB} saatinde saatte {capB}.",
+      note: "Her havalimanının TAF pist tahmini yukarıdakiyle aynı kapasite simülasyonundan geçirilir. Pist değişikliği olan saat 15 dakika kaybeder; limit içinde pist olmayan saatte kapasite sıfırdır. Yalnızca iki TAF'ın da kapsadığı saatler gösterilir.",
+      unavailable: "Havalimanlarından biri için TAF yok.",
+    },
   },
   share: {
     copy: "Bağlantıyı kopyala",

@@ -142,3 +142,29 @@ test("dashboard links to the comparison and watches for go-arounds", async ({ mo
   await expect(page).toHaveURL(/\/compare\?a=LTFJ$/);
   await expect(page.getByTestId("compare-a")).toContainText("LTFJ");
 });
+
+test("compare page charts both airports' capacity from their TAFs", async ({ mocked: page }) => {
+  // A TAF that keeps the wind of the mocked METAR (240/12) all day.
+  const from = Math.floor(Date.now() / 3_600_000) * 3600;
+  await page.route("**/api/taf/*", (route) => {
+    const icao = route.request().url().split("/").pop()!.toUpperCase();
+    route.fulfill({
+      json: {
+        taf: {
+          icao,
+          raw: `TAF ${icao} 24012KT CAVOK`,
+          issuedAt: new Date(from * 1000).toISOString(),
+          validFrom: from,
+          validTo: from + 30 * 3600,
+          groups: [
+            { change: "BASE", from, to: from + 30 * 3600, becomingEnd: null, probability: null, windDir: 240, windSpeedKt: 12, windGustKt: null },
+          ],
+        },
+      },
+    });
+  });
+  await page.goto("/compare?a=LTFM&b=LTFJ");
+  const outlook = page.getByTestId("compare-forecast");
+  await expect(outlook).toContainText(/Lowest: LTFM \d+\/h at \d\dZ, LTFJ \d+\/h at \d\dZ/);
+  await expect(outlook.locator("svg polyline[stroke='#f97316']")).toHaveCount(1);
+});

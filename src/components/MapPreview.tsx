@@ -31,8 +31,8 @@ export function MapPreview({ airport, activeEnds, traffic, onOpen, labels }: Pro
   const active = new Set(activeEnds);
 
   return (
-    <div className="relative h-full w-full bg-slate-950" data-testid="map-preview">
-      <svg viewBox={`${-R} ${-R} ${2 * R} ${2 * R}`} className="h-full w-full" role="img" aria-label={labels.note}>
+    <div className="relative h-full min-h-[360px] w-full bg-slate-950" data-testid="map-preview">
+      <svg viewBox={`${-R} ${-R} ${2 * R} ${2 * R}`} className="absolute inset-0 h-full w-full" role="img" aria-label={labels.note}>
         {[5, 10].map((nm) => (
           <g key={nm}>
             <circle r={nm * NM} fill="none" stroke="#1e293b" strokeWidth={60} />

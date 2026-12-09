@@ -179,6 +179,17 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
   const search = useLocationSearch();
   const screen = useScreenClass();
   const [mapRequested, setMapRequested] = useState(false);
+  // MapLibre (~1 MB of code plus WebGL work) is the heaviest part of the page.
+  // It starts as a light SVG preview: on phones it loads when asked for; on
+  // larger screens on the first sign of a user (pointer, key, scroll or touch),
+  // which in practice is almost immediately.
+  useEffect(() => {
+    if (screen !== "large" || mapRequested) return;
+    const events = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
+    const load = () => setMapRequested(true);
+    events.forEach((e) => window.addEventListener(e, load, { once: true, passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, load));
+  }, [screen, mapRequested]);
   const scenario = useMemo(() => parseScenario(search), [search]);
   // The hash (#performance / #capacity) is applied before the dashboard has
   // rendered on the client, so scroll to the shared panel once it is there.
@@ -356,7 +367,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
           <div className="h-[420px] lg:h-auto lg:min-h-[420px] lg:flex-1">
             {screen === "unknown" ? (
               <div className="h-full min-h-[360px] w-full animate-pulse bg-slate-900" />
-            ) : screen === "phone" && !mapRequested ? (
+            ) : !mapRequested ? (
               <MapPreview
                 airport={airport}
                 activeEnds={activeIdents}
@@ -369,7 +380,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
             )}
           </div>
           {/* Map attribution, rendered with the page rather than by MapLibre after it loads. */}
-          <p hidden={screen === "phone" && !mapRequested} className="border-t border-slate-800 bg-slate-950 px-3 py-1 text-right text-[11px] text-slate-400">
+          <p hidden={!mapRequested} className="border-t border-slate-800 bg-slate-950 px-3 py-1 text-right text-[11px] text-slate-400">
             <a href="https://maplibre.org/" className="hover:text-sky-300">MapLibre</a> ·{" "}
             <a href="https://openfreemap.org/" className="hover:text-sky-300">© OpenFreeMap</a>{" "}
             <a href="https://www.openmaptiles.org/" className="hover:text-sky-300">© OpenMapTiles</a> · Data{" "}

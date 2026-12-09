@@ -4,11 +4,44 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
-import { larger, summarizeAirport, type AirportComparison, type Better } from "@/lib/compare";
+import { alignForecasts, larger, summarizeAirport, type AirportComparison, type Better } from "@/lib/compare";
+import { capacityForecast } from "@/lib/capacityForecast";
+import { runwayForecast, type Taf } from "@/lib/taf";
 import type { Airport, Metar } from "@/lib/types";
 import { AirportSearch } from "./AirportSearch";
+import { LineChart } from "./LineChart";
 
 type Load = { icao: string; metar: Metar | null; state: "ready" | "error" };
+type TafLoad = { icao: string; taf: Taf | null; now: number };
+
+/** Same colours as arrivals / departures elsewhere, already checked for colour blindness. */
+const COLORS = { a: "#0ea5e9", b: "#f97316" } as const;
+
+const hourUtc = (t: number) => `${String(new Date(t * 1000).getUTCHours()).padStart(2, "0")}Z`;
+
+/** Latest TAF for an airport; null while loading (and when it fails). */
+function useTaf(icao: string | null): TafLoad | null {
+  const [data, setData] = useState<TafLoad | null>(null);
+  useEffect(() => {
+    if (!icao) return;
+    let cancelled = false;
+    fetch(`/api/taf/${icao}`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ taf: Taf | null }>) : Promise.reject(res.status)))
+      .then((json) => !cancelled && setData({ icao, taf: json.taf, now: Math.floor(Date.now() / 1000) }))
+      .catch(() => !cancelled && setData({ icao, taf: null, now: 0 }));
+    return () => {
+      cancelled = true;
+    };
+  }, [icao]);
+  return data && data.icao === icao ? data : null;
+}
+
+/** Hour-by-hour capacity from the TAF, starting from the runways in use now. */
+function forecastFor(airport: Airport | null, taf: TafLoad | null, summary: AirportComparison | null) {
+  if (!airport || !taf?.taf || !summary) return null;
+  const { hours } = runwayForecast(taf.taf, airport.runways, summary.active, taf.now);
+  return capacityForecast(hours, airport);
+}
 
 /** Latest METAR for an airport; null while loading. */
 function useMetar(icao: string | null): Load | null {
@@ -42,6 +75,21 @@ export function CompareView({ a, b }: { a: Airport | null; b: Airport | null }) 
 
   const sumA = useMemo(() => (a && metarA ? summarizeAirport(a, metarA.metar) : null), [a, metarA]);
   const sumB = useMemo(() => (b && metarB ? summarizeAirport(b, metarB.metar) : null), [b, metarB]);
+  const tafA = useTaf(a?.icao ?? null);
+  const tafB = useTaf(b?.icao ?? null);
+  const outlook = useMemo(() => {
+    const fa = forecastFor(a, tafA, sumA);
+    const fb = forecastFor(b, tafB, sumB);
+    if (!fa || !fb) return null;
+    const aligned = alignForecasts(fa, fb);
+    if (aligned.time.length < 2) return null;
+    const lowest = (values: number[]) => {
+      const i = values.indexOf(Math.min(...values));
+      return { cap: values[i], time: aligned.time[i] };
+    };
+    return { ...aligned, lowA: lowest(aligned.a), lowB: lowest(aligned.b) };
+  }, [a, b, tafA, tafB, sumA, sumB]);
+  const outlookPending = !!(a && b) && (!tafA || !tafB || !sumA || !sumB);
 
   const ft = (v: number | null) => (v === null ? "–" : `${v.toLocaleString(locale)} ft`);
   const kt = (v: number | null) => (v === null ? "–" : `${v} kt`);
@@ -171,6 +219,41 @@ export function CompareView({ a, b }: { a: Airport | null; b: Airport | null }) 
           )}
           {(!metarA || !metarB) && <p className="mt-3 text-xs text-slate-400">{t.compare.loading}</p>}
           <p className="mt-3 text-xs text-slate-400">{t.compare.note}</p>
+        </section>
+      )}
+
+      {a && b && (
+        <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-4" data-testid="compare-forecast">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{t.compare.forecast.title}</h2>
+          {outlook ? (
+            <>
+              <p className="mt-1 mb-2 text-sm text-slate-300">
+                {format(t.compare.forecast.lowest, {
+                  a: a.icao,
+                  capA: outlook.lowA.cap,
+                  timeA: hourUtc(outlook.lowA.time),
+                  b: b.icao,
+                  capB: outlook.lowB.cap,
+                  timeB: hourUtc(outlook.lowB.time),
+                })}
+              </p>
+              <LineChart
+                x={outlook.time}
+                series={[
+                  { name: a.icao, color: COLORS.a, values: outlook.a },
+                  { name: b.icao, color: COLORS.b, values: outlook.b },
+                ]}
+                xFormat={hourUtc}
+                yFormat={(v) => String(Math.round(v))}
+                xLabel={t.forecast.capacity.time}
+                yLabel={t.forecast.capacity.axis}
+                ariaLabel={t.compare.forecast.title}
+              />
+              <p className="mt-2 text-xs text-slate-400">{t.compare.forecast.note}</p>
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-slate-400">{outlookPending ? t.compare.loading : t.compare.forecast.unavailable}</p>
+          )}
         </section>
       )}
     </div>
