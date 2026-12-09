@@ -15,6 +15,11 @@ Runway Ops brings six things together for any of ~4,400 airports worldwide:
 5. **Capacity & delay simulation:** an event-driven queue model with ICAO wake-turbulence separation shows how many movements per hour the runways in use can handle and how delays build up as demand grows.
 6. **Bilingual interface:** English and Turkish.
 
+The modules are connected:
+
+- Click an aircraft on the map to open the performance calculator for its type, set to landing or take-off on the runway it is using.
+- The capacity simulation can take its demand from the live traffic.
+
 > ⚠️ Educational project. Not for operational, navigational or flight-planning use.
 
 ![Istanbul Airport (LTFM) dashboard: map with live traffic, METAR, runway diagram and the recommended runway](docs/screenshots/airport-ltfm.png)
@@ -56,6 +61,14 @@ The airport page opens with:
 The **Live traffic** panel lists aircraft within 25 NM and what each one is doing: on approach to a specific runway (with its distance to the threshold), departed from a runway, rolling on a runway, on the ground, or just passing by.
 
 **Observed runway use** counts arrivals and departures per runway end and compares them with the wind-based recommendation (*matches / partly matches / opposite*). When they disagree, it is usually because controllers chose the runway for noise abatement, traffic flow, or a tailwind that is still within limits.
+
+Aircraft whose type the calculator models (A320/A321 family, 737, A220, E-Jets, A330, A350, 787, 777) get a **Performance →** button, both in this table and in the map popup. It opens the take-off & landing calculator for that aircraft:
+
+- **Type:** its ADS-B type is matched to the closest model (e.g. `A321` → A321neo, `B39M` → 737 MAX 8).
+- **Mode:** arrivals open on the landing tab, everything else on take-off.
+- **Runway:** the runway the aircraft is using is selected.
+
+Mass isn't broadcast over ADS-B, so it starts at a typical value.
 
 ![Live traffic at Istanbul: aircraft classified by runway, compared with the wind-based recommendation](docs/screenshots/guide-3-traffic.png)
 
@@ -138,6 +151,11 @@ The results:
 - **Average delay vs. demand:** the classic "hockey stick" curve that shoots up near capacity
 - a **runway timeline** of each landing and take-off
 
+**Use live demand** fills both sliders with an estimate from the live ADS-B traffic:
+
+- **Arrivals:** aircraft that could land within the next 10 minutes.
+- **Departures:** departures seen climbing out over the last 10 minutes.
+
 *New random traffic* re-runs the same hour with different traffic. In the example below, Heathrow uses one runway for arrivals and one for departures. A demand of 78 movements/h against a capacity of 85/h already causes about 7 minutes of average delay, and the arrival queue keeps growing.
 
 ![Capacity simulation at London Heathrow: queue over time, delay vs. demand curve and runway timeline](docs/screenshots/guide-7-capacity.png)
@@ -184,8 +202,11 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   - an event-driven model with ICAO wake-turbulence separation; demand, fleet mix, headwind, radar minimum and runway roles as inputs
   - capacity and practical capacity, delay statistics
   - three charts: queue over time, delay vs. demand, runway timeline
+- **Linked modules:**
+  - aircraft on the map or in the traffic table → performance calculator for that type and runway
+  - live ADS-B demand → capacity simulation
 - **English / Turkish** throughout.
-- **Tested & automated:** 75+ unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
+- **Tested & automated:** 80+ unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
 
 ---
 
@@ -298,6 +319,20 @@ The tests check that:
 > - **Every small wind shift** turned traffic around.
 >
 > Real towers keep the runway in use while it stays comfortable. A tower-style hysteresis was therefore added (see *How it works*), and tests cover both keeping and switching. With it, Denver's TAF gives two sensible changes instead of three.
+
+### Step 10 — Linking the modules
+
+The four modules were built separately. This step makes them work as one system.
+
+- **Aircraft → performance:**
+  - `matchAircraftType` (`src/lib/aircraft.ts`) maps ADS-B type designators to the closest modelled type.
+  - The map popup and the traffic table open the calculator with that type, the right tab and the runway in use. The panel is remounted with a new `key`, so the request only seeds its initial state.
+- **Live traffic → capacity** (`src/lib/traffic.ts`):
+  - `inboundEtaMin` estimates when each inbound aircraft could land: straight-line distance + 20% for vectoring, at its ground speed. Aircraft that are climbing, too high or flying away are excluded.
+  - Aircraft that could land within 10 minutes give the arrival rate.
+  - The dashboard keeps a log of when each departure was first seen; `estimateDepartureRate` turns it into departures per hour.
+
+> **Design note:** the departure log is updated inside the traffic-polling callback rather than in an effect, which keeps React's "no state updates in effects" and "no refs during render" lint rules happy.
 
 ---
 
@@ -461,7 +496,7 @@ npm run dev          # http://localhost:3000
 - [x] Take-off / landing distance calculator
 - [x] Runway capacity and delay simulation
 - [x] Runway forecast from the TAF
-- [ ] Link the modules: aircraft on the map → its performance, live demand → capacity
+- [x] Link the modules: aircraft on the map → its performance, live demand → capacity
 - [ ] Shareable scenario links and social preview images
 
 ## Data sources
@@ -493,7 +528,7 @@ npm run dev          # http://localhost:3000
 3. Canlı trafik panelinde hangi pistlerin kullanıldığını görün.
 4. Pist analizinde rüzgar bileşenlerini inceleyin. Pist tahmini panelinde önümüzdeki saatlerde pist değişikliği beklenip beklenmediğini görün.
 5. Performans panelinde uçak tipini, ağırlığı, pisti ve pist durumunu seçip sonucu görün. Hava girdileri METAR'dan otomatik dolar; "ya şöyle olsaydı" senaryoları için değiştirebilirsiniz.
-6. Kapasite panelinde talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin.
+6. Haritada veya trafik tablosunda bir uçağın **Performans →** düğmesine basın; hesaplayıcı o uçağın tipi ve kullandığı pistle açılır. Kapasite panelinde **Canlı talebi kullan** ile simülasyonu o anki trafikle çalıştırın. Talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin.
 7. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
 
 **Geliştirme sırası:**
@@ -507,6 +542,7 @@ npm run dev          # http://localhost:3000
 7. Performans hesaplayıcı
 8. Kapasite ve gecikme simülasyonu
 9. TAF ile pist tahmini
+10. Modüllerin birbirine bağlanması
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 

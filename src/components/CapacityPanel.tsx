@@ -27,6 +27,8 @@ interface Props {
   activeIdents: readonly string[];
   /** Headwind on final for the recommended runway, kt. */
   headwindKt: number;
+  /** Current demand estimated from live ADS-B traffic. */
+  liveDemand?: { arrivals: number; departures: number; observedMin: number } | null;
 }
 
 const ARR_COLOR = "#0ea5e9";
@@ -37,7 +39,7 @@ const CURVE_SEEDS = [11, 22, 33, 44];
 const PRACTICAL_DELAY_S = 240;
 const ROLES: RunwayRole[] = ["mixed", "arrivals", "departures"];
 
-export function CapacityPanel({ airport, activeIdents, headwindKt }: Props) {
+export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = null }: Props) {
   const { t, format, locale } = useI18n();
   const c = t.capacity;
 
@@ -126,6 +128,27 @@ export function CapacityPanel({ airport, activeIdents, headwindKt }: Props) {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Inputs */}
         <div className="flex flex-col gap-4 text-sm">
+          {liveDemand && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100/90">
+              <span>
+                <span className="font-semibold text-emerald-300">{c.liveTitle}</span>{" "}
+                {format(c.liveValue, { arr: liveDemand.arrivals, dep: liveDemand.departures, unit: c.perHour })}
+                <span className="block text-[11px] text-emerald-200/60">
+                  {format(c.liveNote, { min: Math.max(1, liveDemand.observedMin) })}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setArrDemand(liveDemand.arrivals);
+                  setDepDemand(liveDemand.departures);
+                }}
+                className="rounded-md border border-emerald-500/40 px-2.5 py-1 text-emerald-200 transition hover:bg-emerald-500/20"
+              >
+                {c.useLive}
+              </button>
+            </div>
+          )}
           <Slider label={c.arrivals} value={arr} unit={c.perHour} color={ARR_COLOR} onChange={setArrDemand} />
           <Slider label={c.departures} value={dep} unit={c.perHour} color={DEP_COLOR} onChange={setDepDemand} />
 

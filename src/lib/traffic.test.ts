@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   classifyAircraft,
   currentPosition,
+  estimateArrivalRate,
+  estimateDepartureRate,
   extrapolate,
+  inboundEtaMin,
   observeRunwayUse,
   runwayFrame,
   type Aircraft,
@@ -10,6 +13,7 @@ import {
 import { fromLocalMeters } from "./geo";
 import { fromOpenSky, fromReadsb } from "./adsb";
 import type { Airport } from "./types";
+import { matchAircraftType } from "./aircraft";
 
 // A synthetic airport at 0/0 with two parallel N–S runways 1,000 m apart,
 // each 3,000 m long. Runway 36L/18R is on the west, 36R/18L on the east.
@@ -163,5 +167,41 @@ describe("provider normalisation", () => {
     expect(a?.groundSpeedKt).toBeCloseTo(194.384, 2);
     expect(a?.verticalRateFpm).toBeCloseTo(984.25, 1);
     expect(a?.ageSec).toBe(5);
+  });
+});
+
+describe("live demand estimate", () => {
+  it("counts aircraft that could land within the window", () => {
+    const statuses = {};
+    const near = plane(0, -15 * NM, { id: "a", altitudeFt: 5000, trackDeg: 0, groundSpeedKt: 240 }); // ~4.5 min
+    const far = plane(0, -24 * NM, { id: "b", altitudeFt: 9000, trackDeg: 0, groundSpeedKt: 120 }); // ~14 min
+    const leaving = plane(0, -10 * NM, { id: "c", altitudeFt: 5000, trackDeg: 180, groundSpeedKt: 250 });
+    const climbing = plane(0, -10 * NM, { id: "d", altitudeFt: 5000, verticalRateFpm: 2000 });
+    expect(inboundEtaMin(near, { kind: "airborne" }, airport)).toBeCloseTo(4.5, 0);
+    expect(inboundEtaMin(leaving, { kind: "airborne" }, airport)).toBeNull();
+    expect(inboundEtaMin(climbing, { kind: "airborne" }, airport)).toBeNull();
+    expect(estimateArrivalRate([near, far, leaving, climbing], statuses, airport, 10)).toBe(6);
+  });
+
+  it("turns a departure log into a rate", () => {
+    const now = 1_000_000_000;
+    const log = new Map([
+      ["x", now - 2 * 60_000],
+      ["y", now - 8 * 60_000],
+      ["z", now - 30 * 60_000], // outside the 10-minute window
+    ]);
+    expect(estimateDepartureRate(log, now, now - 60 * 60_000, 10)).toBe(12);
+    // Only watched for a minute: treat it as 3 minutes of observation.
+    expect(estimateDepartureRate(new Map([["x", now]]), now, now - 60_000, 10)).toBe(20);
+  });
+});
+
+describe("matchAircraftType", () => {
+  it("maps ADS-B designators to the closest modelled type", () => {
+    expect(matchAircraftType("A320")?.code).toBe("A20N");
+    expect(matchAircraftType("b39m")?.code).toBe("B38M");
+    expect(matchAircraftType("B77L")?.code).toBe("B77W");
+    expect(matchAircraftType("C172")).toBeNull();
+    expect(matchAircraftType(null)).toBeNull();
   });
 });

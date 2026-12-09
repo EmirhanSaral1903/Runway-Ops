@@ -8,6 +8,7 @@ import type { Airport } from "@/lib/types";
 import { fromLocalMeters, ftToM, toLocalMeters } from "@/lib/geo";
 import { extrapolate, type AircraftStatus, type TrafficSnapshot } from "@/lib/traffic";
 import { STATUS_COLORS } from "@/lib/statusColors";
+import { matchAircraftType } from "@/lib/aircraft";
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 const APPROACH_LINE_NM = 8;
@@ -117,6 +118,9 @@ function aircraftGeoJson(traffic: MapTraffic | null, now: number): GeoJSON.Featu
       return {
         type: "Feature",
         properties: {
+          id: ac.id,
+          // Whether the performance calculator has a model for this type.
+          perf: matchAircraftType(ac.type) !== null,
           callsign: ac.callsign ?? ac.id.toUpperCase(),
           detail: [ac.type, alt, ac.groundSpeedKt !== null ? `${Math.round(ac.groundSpeedKt)} kt` : null]
             .filter(Boolean)
@@ -181,12 +185,16 @@ interface Props {
   airport: Airport;
   activeEnds: readonly string[];
   traffic: MapTraffic | null;
+  /** Adds an action button to the aircraft popup. */
+  onAircraftSelect?: { label: string; onSelect: (id: string) => void };
 }
 
-export function AirportMap({ airport, activeEnds, traffic }: Props) {
+export function AirportMap({ airport, activeEnds, traffic, onAircraftSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const trafficRef = useRef<MapTraffic | null>(null);
+  // Latest select callback, read from the long-lived map event handlers.
+  const selectRef = useRef(onAircraftSelect);
 
   // Create the map once per airport.
   useEffect(() => {
@@ -288,13 +296,24 @@ export function AirportMap({ airport, activeEnds, traffic }: Props) {
     map.on("click", "aircraft", (e) => {
       const f = e.features?.[0];
       if (!f || f.geometry.type !== "Point") return;
-      const { callsign, detail } = f.properties as { callsign: string; detail: string };
+      const { id, perf, callsign, detail } = f.properties as { id: string; perf: boolean; callsign: string; detail: string };
       const el = document.createElement("div");
       const title = document.createElement("strong");
       title.textContent = callsign;
       const sub = document.createElement("div");
       sub.textContent = detail;
       el.append(title, sub);
+      if (perf && selectRef.current) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "aircraft-popup-action";
+        btn.textContent = `${selectRef.current.label} →`;
+        btn.onclick = () => {
+          popup.remove();
+          selectRef.current?.onSelect(id);
+        };
+        el.append(btn);
+      }
       popup.setLngLat(f.geometry.coordinates as [number, number]).setDOMContent(el).addTo(map);
     });
     map.on("mouseenter", "aircraft", () => {
@@ -330,6 +349,10 @@ export function AirportMap({ airport, activeEnds, traffic }: Props) {
     if (map.getSource("runways")) update();
     else map.once("style.load", update);
   }, [airport, activeEnds]);
+
+  useEffect(() => {
+    selectRef.current = onAircraftSelect;
+  }, [onAircraftSelect]);
 
   // New traffic snapshot: remember it for the animation loop and draw it now.
   useEffect(() => {

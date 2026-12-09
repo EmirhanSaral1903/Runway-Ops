@@ -4,6 +4,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { Airport } from "@/lib/types";
 import { distanceNm, type Aircraft, type AircraftStatus, type RunwayUseObservation, type TrafficSnapshot } from "@/lib/traffic";
 import { STATUS_COLORS } from "@/lib/statusColors";
+import { matchAircraftType } from "@/lib/aircraft";
 
 interface Props {
   airport: Airport;
@@ -11,6 +12,8 @@ interface Props {
   statuses: Record<string, AircraftStatus>;
   observation: RunwayUseObservation | null;
   state: "loading" | "ready" | "error";
+  /** Open the performance calculator for an aircraft. */
+  onSelect?: (id: string) => void;
 }
 
 const AGREEMENT_STYLES = {
@@ -22,7 +25,7 @@ const AGREEMENT_STYLES = {
 
 const ORDER: Record<AircraftStatus["kind"], number> = { rolling: 0, arrival: 1, departure: 2, ground: 3, airborne: 4 };
 
-export function TrafficPanel({ airport, snapshot, statuses, observation, state }: Props) {
+export function TrafficPanel({ airport, snapshot, statuses, observation, state, onSelect }: Props) {
   const { t, format, locale } = useI18n();
 
   const rows = (snapshot?.aircraft ?? [])
@@ -128,12 +131,22 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state }
                     <th className="py-2 pr-3 font-medium">{t.traffic.columns.type}</th>
                     <th className="py-2 pr-3 font-medium">{t.traffic.columns.altitude}</th>
                     <th className="py-2 pr-3 font-medium">{t.traffic.columns.speed}</th>
-                    <th className="py-2 font-medium">{t.traffic.columns.status}</th>
+                    <th className="py-2 pr-3 font-medium">{t.traffic.columns.status}</th>
+                    <th className="py-2 font-medium">
+                      <span className="sr-only">{t.performance.calculate}</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(({ ac, status }) => (
-                    <TrafficRow key={ac.id} ac={ac} status={status} label={statusText(status)} locale={locale} />
+                    <TrafficRow
+                      key={ac.id}
+                      ac={ac}
+                      status={status}
+                      label={statusText(status)}
+                      locale={locale}
+                      action={onSelect && matchAircraftType(ac.type) ? { label: t.performance.calculate, run: () => onSelect(ac.id) } : null}
+                    />
                   ))}
                 </tbody>
               </table>
@@ -150,11 +163,13 @@ function TrafficRow({
   status,
   label,
   locale,
+  action,
 }: {
   ac: Aircraft;
   status: AircraftStatus;
   label: string;
   locale: string;
+  action: { label: string; run: () => void } | null;
 }) {
   const color = STATUS_COLORS[status.kind];
   return (
@@ -167,11 +182,22 @@ function TrafficRow({
       <td className="py-2 pr-3 text-slate-300">
         {ac.groundSpeedKt !== null ? `${Math.round(ac.groundSpeedKt)} kt` : "–"}
       </td>
-      <td className="py-2">
+      <td className="py-2 pr-3">
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap" style={{ color }}>
           <span className="h-2 w-2 rounded-full" style={{ background: color }} />
           {label}
         </span>
+      </td>
+      <td className="py-2 text-right">
+        {action && (
+          <button
+            type="button"
+            onClick={action.run}
+            className="whitespace-nowrap rounded-md border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-300 transition hover:bg-sky-500/25"
+          >
+            {action.label} →
+          </button>
+        )}
       </td>
     </tr>
   );

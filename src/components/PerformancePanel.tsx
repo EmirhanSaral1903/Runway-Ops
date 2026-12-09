@@ -20,10 +20,21 @@ import { windComponents } from "@/lib/wind";
 type Mode = "takeoff" | "landing";
 type Field = "oat" | "qnh" | "windDir" | "windSpeed";
 
+/** Pre-selection when the calculator is opened for a specific aircraft. */
+export interface PerformanceRequest {
+  typeCode: string;
+  mode: "takeoff" | "landing";
+  endIdent: string | null;
+  /** Callsign and ADS-B type, shown as the source. */
+  callsign: string;
+  adsbType: string;
+}
+
 interface Props {
   airport: Airport;
   metar: Metar | null;
   recommendedIdent: string | null;
+  request?: PerformanceRequest | null;
 }
 
 interface EndInfo {
@@ -51,15 +62,20 @@ function endsOf(airport: Airport): EndInfo[] {
   ]);
 }
 
-export function PerformancePanel({ airport, metar, recommendedIdent }: Props) {
+export function PerformancePanel({ airport, metar, recommendedIdent, request = null }: Props) {
   const { t, format, locale } = useI18n();
   const p = t.performance;
   const ends = useMemo(() => endsOf(airport), [airport]);
 
-  const [mode, setMode] = useState<Mode>("takeoff");
-  const [typeCode, setTypeCode] = useState(AIRCRAFT_TYPES[0].code);
-  const [massKg, setMassKg] = useState(AIRCRAFT_TYPES[0].mtow);
-  const [endIdent, setEndIdent] = useState<string | null>(null);
+  // The dashboard remounts this panel (new key) for each request, so the
+  // request only needs to seed the initial state.
+  const initialType = (request && getAircraftType(request.typeCode)) || AIRCRAFT_TYPES[0];
+  const [mode, setMode] = useState<Mode>(request?.mode ?? "takeoff");
+  const [typeCode, setTypeCode] = useState(initialType.code);
+  const [massKg, setMassKg] = useState(
+    request?.mode === "landing" ? Math.round(initialType.mlw * 0.9) : initialType.mtow,
+  );
+  const [endIdent, setEndIdent] = useState<string | null>(request?.endIdent ?? null);
   const [condition, setCondition] = useState<RunwayCondition>("dry");
   const [overrides, setOverrides] = useState<Partial<Record<Field, string>>>({});
 
@@ -124,7 +140,12 @@ export function PerformancePanel({ airport, metar, recommendedIdent }: Props) {
   const kg = (n: number) => `${Math.round(n).toLocaleString(locale)} kg`;
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="performance-panel">
+    <section id="performance" className="scroll-mt-20 rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="performance-panel">
+      {request && (
+        <p className="mb-4 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">
+          ✈ {format(p.fromTraffic, { callsign: request.callsign, adsb: request.adsbType, model: ac.name })}
+        </p>
+      )}
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{p.title}</h2>

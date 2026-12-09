@@ -9,6 +9,8 @@ import { recommendRunway } from "@/lib/wind";
 import {
   classifyAircraft,
   currentPosition,
+  estimateArrivalRate,
+  estimateDepartureRate,
   observeRunwayUse,
   type AircraftStatus,
   type TrafficSnapshot,
@@ -18,7 +20,8 @@ import { RunwayDiagram } from "./RunwayDiagram";
 import { RunwayTable } from "./RunwayTable";
 import { WeatherCard } from "./WeatherCard";
 import { TrafficPanel } from "./TrafficPanel";
-import { PerformancePanel } from "./PerformancePanel";
+import { PerformancePanel, type PerformanceRequest } from "./PerformancePanel";
+import { matchAircraftType } from "@/lib/aircraft";
 import { CapacityPanel } from "./CapacityPanel";
 import { ForecastPanel } from "./ForecastPanel";
 import type { MapTraffic } from "./AirportMap";
@@ -33,9 +36,22 @@ const REFRESH_MS = 5 * 60 * 1000;
 const TRAFFIC_REFRESH_MS = 15 * 1000;
 const TRAFFIC_RETRY_MS = 4 * 1000;
 
+/** How long departures stay in the log used for the live demand estimate. */
+const DEPARTURE_LOG_MS = 30 * 60 * 1000;
+
+interface TrafficData {
+  snapshot: TrafficSnapshot;
+  receivedAt: number;
+  /** When each departing aircraft was first seen (ms). */
+  departures: Map<string, number>;
+  /** When polling first succeeded (ms). */
+  since: number;
+}
+
 /** Poll live ADS-B traffic while the tab is visible. */
-function useTraffic(icao: string) {
-  const [data, setData] = useState<{ snapshot: TrafficSnapshot; receivedAt: number } | null>(null);
+function useTraffic(airport: Airport) {
+  const icao = airport.icao;
+  const [data, setData] = useState<TrafficData | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
@@ -51,7 +67,17 @@ function useTraffic(icao: string) {
         const snapshot = (await res.json()) as TrafficSnapshot;
         if (cancelled) return;
         hasData = true;
-        setData({ snapshot, receivedAt: Date.now() });
+        const now = Date.now();
+        setData((prev) => {
+          const departures = new Map(
+            [...(prev?.departures ?? [])].filter(([, t]) => now - t <= DEPARTURE_LOG_MS),
+          );
+          for (const ac of snapshot.aircraft) {
+            if (departures.has(ac.id)) continue;
+            if (classifyAircraft(currentPosition(ac), airport).kind === "departure") departures.set(ac.id, now);
+          }
+          return { snapshot, receivedAt: now, departures, since: prev?.since ?? now };
+        });
         setState("ready");
       } catch {
         if (cancelled) return;
@@ -69,7 +95,7 @@ function useTraffic(icao: string) {
       clearTimeout(retry);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [icao]);
+  }, [icao, airport]);
 
   return { ...data, state };
 }
@@ -116,7 +142,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
     [hasWind, analysis.active],
   );
 
-  const traffic = useTraffic(airport.icao);
+  const traffic = useTraffic(airport);
   const statuses = useMemo(() => {
     const map: Record<string, AircraftStatus> = {};
     // Classify where the aircraft is now, not where its (possibly stale)
@@ -135,6 +161,48 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         : null,
     [traffic.snapshot, traffic.receivedAt, statuses],
   );
+
+  // Live demand estimated from ADS-B, offered to the capacity simulation.
+  const liveDemand = useMemo(() => {
+    if (!traffic.snapshot || !traffic.receivedAt || !traffic.departures || !traffic.since) return null;
+    const current = traffic.snapshot.aircraft.map(currentPosition);
+    return {
+      arrivals: Math.round(estimateArrivalRate(current, statuses, airport)),
+      departures: Math.round(estimateDepartureRate(traffic.departures, traffic.receivedAt, traffic.since)),
+      observedMin: Math.round((traffic.receivedAt - traffic.since) / 60_000),
+    };
+  }, [traffic.snapshot, traffic.receivedAt, traffic.departures, traffic.since, statuses, airport]);
+
+  // Clicking an aircraft opens the performance calculator for it.
+  const [perf, setPerf] = useState<{ key: number; request: PerformanceRequest } | null>(null);
+  const aircraftById = useMemo(
+    () => new Map((traffic.snapshot?.aircraft ?? []).map((ac) => [ac.id, ac])),
+    [traffic.snapshot],
+  );
+  const selectAircraft = useCallback(
+    (id: string) => {
+      const ac = aircraftById.get(id);
+      const model = matchAircraftType(ac?.type ?? null);
+      if (!ac || !model) return;
+      const status = statuses[id];
+      // Arrivals and anything airborne nearby → landing; on the ground or departing → take-off.
+      const landing = status?.kind === "arrival" || (status?.kind === "airborne" && !ac.onGround);
+      const endIdent = status && "runwayEnd" in status ? status.runwayEnd : null;
+      setPerf((prev) => ({
+        key: (prev?.key ?? 0) + 1,
+        request: {
+          typeCode: model.code,
+          mode: landing ? "landing" : "takeoff",
+          endIdent,
+          callsign: ac.callsign ?? ac.id.toUpperCase(),
+          adsbType: ac.type ?? "?",
+        },
+      }));
+      requestAnimationFrame(() => document.getElementById("performance")?.scrollIntoView({ behavior: "smooth" }));
+    },
+    [aircraftById, statuses],
+  );
+  const mapSelect = useMemo(() => ({ label: t.performance.calculate, onSelect: selectAircraft }), [t, selectAircraft]);
 
   const elevation =
     airport.elevationFt !== null
@@ -174,7 +242,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         <section className="overflow-hidden rounded-2xl border border-slate-800 lg:col-span-2">
           <h2 className="sr-only">{t.map.title}</h2>
           <div className="h-[420px] lg:h-full">
-            <AirportMap airport={airport} activeEnds={activeIdents} traffic={mapTraffic} />
+            <AirportMap airport={airport} activeEnds={activeIdents} traffic={mapTraffic} onAircraftSelect={mapSelect} />
           </div>
         </section>
 
@@ -203,6 +271,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
             statuses={statuses}
             observation={observation}
             state={traffic.state}
+            onSelect={selectAircraft}
           />
         </div>
 
@@ -221,7 +290,13 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         </div>
 
         <div className="lg:col-span-3">
-          <PerformancePanel airport={airport} metar={metar} recommendedIdent={bestIdent} />
+          <PerformancePanel
+            key={perf?.key ?? 0}
+            airport={airport}
+            metar={metar}
+            recommendedIdent={bestIdent}
+            request={perf?.request ?? null}
+          />
         </div>
 
         <div className="lg:col-span-3">
@@ -229,6 +304,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
             airport={airport}
             activeIdents={activeIdents}
             headwindKt={hasWind && analysis.best ? analysis.best.steady.headwind : 0}
+            liveDemand={liveDemand}
           />
         </div>
       </div>

@@ -34,3 +34,17 @@
 .aircraft-popup .maplibregl-popup-tip {
   display: none;
 }
+.aircraft-popup-action {
+  margin-top: 6px;
+  width: 100%;
+  border: 1px solid rgb(14 165 233 / 0.5);
+  border-radius: 6px;
+  background: rgb(14 165 233 / 0.15);
+  color: #7dd3fc;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.aircraft-popup-action:hover {
+  background: rgb(14 165 233 / 0.3);
+}

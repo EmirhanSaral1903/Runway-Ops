@@ -245,3 +245,57 @@ export function extrapolate(ac: Aircraft, seconds: number): { lat: number; lon: 
   const dLon = (dist * Math.sin(h)) / (111_320 * Math.cos((ac.lat * Math.PI) / 180));
   return { lat: ac.lat + dLat, lon: ac.lon + dLon };
 }
+
+/** Look-ahead window for counting inbound aircraft, minutes. */
+export const DEMAND_WINDOW_MIN = 10;
+
+/**
+ * Minutes until an aircraft could land, or null if it doesn't look like an
+ * arrival: airborne, below ~12,000 ft above the field, not climbing and
+ * heading roughly towards the airport (or already on final).
+ */
+export function inboundEtaMin(ac: Aircraft, status: AircraftStatus, airport: Airport): number | null {
+  if (ac.onGround || ac.groundSpeedKt === null || ac.groundSpeedKt < 80) return null;
+  const dist = distanceNm(ac.lat, ac.lon, airport.lat, airport.lon);
+  if (status.kind === "arrival") return (status.distanceNm / ac.groundSpeedKt) * 60;
+  const agl = ac.altitudeFt !== null ? ac.altitudeFt - (airport.elevationFt ?? 0) : null;
+  if (agl === null || agl > 12_000 || (ac.verticalRateFpm ?? 0) > 300 || ac.trackDeg === null) return null;
+  const toAirport = toLocalMeters(airport.lat, airport.lon, ac.lat, ac.lon);
+  const bearing = (Math.atan2(toAirport.x, toAirport.y) * 180) / Math.PI;
+  if (Math.abs(angleDiff(ac.trackDeg, bearing)) > 45) return null;
+  // Vectoring onto final adds roughly a fifth to the straight-line distance.
+  return ((dist * 1.2) / ac.groundSpeedKt) * 60;
+}
+
+/** Arrival rate (per hour) implied by aircraft that could land within the window. */
+export function estimateArrivalRate(
+  aircraft: Aircraft[],
+  statuses: Record<string, AircraftStatus>,
+  airport: Airport,
+  windowMin = DEMAND_WINDOW_MIN,
+): number {
+  let n = 0;
+  for (const ac of aircraft) {
+    const eta = inboundEtaMin(ac, statuses[ac.id] ?? { kind: "airborne" }, airport);
+    if (eta !== null && eta <= windowMin) n++;
+  }
+  return (n * 60) / windowMin;
+}
+
+/**
+ * Departure rate (per hour) from a log of when each departing aircraft was
+ * first seen. Uses the last `windowMin` minutes, or the time observed so far
+ * (at least 3 minutes, roughly how long a departure stays in view).
+ */
+export function estimateDepartureRate(
+  firstSeen: ReadonlyMap<string, number>,
+  nowMs: number,
+  observingSinceMs: number,
+  windowMin = DEMAND_WINDOW_MIN,
+): number {
+  const windowMs = windowMin * 60_000;
+  let n = 0;
+  for (const t of firstSeen.values()) if (nowMs - t <= windowMs) n++;
+  const observedMin = Math.min(windowMin, Math.max(3, (nowMs - observingSinceMs) / 60_000));
+  return (n * 60) / observedMin;
+}

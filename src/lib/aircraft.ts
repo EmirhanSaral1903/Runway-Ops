@@ -168,3 +168,27 @@ export const AIRCRAFT_TYPES: AircraftType[] = [
 export function getAircraftType(code: string): AircraftType | undefined {
   return AIRCRAFT_TYPES.find((t) => t.code === code);
 }
+
+/** ADS-B type designators mapped to the closest modelled type. */
+const TYPE_FAMILIES: Record<string, string> = {
+  A319: "A20N", A320: "A20N", A20N: "A20N", A19N: "A20N",
+  A321: "A21N", A21N: "A21N",
+  B736: "B738", B737: "B738", B738: "B738", B739: "B738",
+  B37M: "B38M", B38M: "B38M", B39M: "B38M", B3XM: "B38M",
+  BCS1: "BCS3", BCS3: "BCS3",
+  E170: "E190", E75L: "E190", E75S: "E190", E190: "E190", E195: "E190", E290: "E190", E295: "E190",
+  A332: "A333", A333: "A333", A338: "A333", A339: "A333",
+  A359: "A359", A35K: "A359",
+  B788: "B789", B789: "B789", B78X: "B789",
+  B772: "B77W", B773: "B77W", B77L: "B77W", B77W: "B77W", B779: "B77W",
+};
+
+/**
+ * Closest modelled type for an ICAO type designator seen in ADS-B data
+ * (same family / similar size), or null when there is no sensible match.
+ */
+export function matchAircraftType(icaoType: string | null): AircraftType | null {
+  if (!icaoType) return null;
+  const code = TYPE_FAMILIES[icaoType.toUpperCase()];
+  return code ? (getAircraftType(code) ?? null) : null;
+}
