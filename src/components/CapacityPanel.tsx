@@ -20,6 +20,8 @@ import {
 } from "@/lib/capacity";
 import type { Airport } from "@/lib/types";
 import { LineChart } from "./LineChart";
+import { CopyLinkButton } from "./CopyLinkButton";
+import { capacityQuery, shareUrl, type CapacityScenario } from "@/lib/scenario";
 
 interface Props {
   airport: Airport;
@@ -29,6 +31,8 @@ interface Props {
   headwindKt: number;
   /** Current demand estimated from live ADS-B traffic. */
   liveDemand?: { arrivals: number; departures: number; observedMin: number } | null;
+  /** Inputs from a shared link; the dashboard remounts the panel when it changes. */
+  scenario?: CapacityScenario | null;
 }
 
 const ARR_COLOR = "#0ea5e9";
@@ -39,7 +43,7 @@ const CURVE_SEEDS = [11, 22, 33, 44];
 const PRACTICAL_DELAY_S = 240;
 const ROLES: RunwayRole[] = ["mixed", "arrivals", "departures"];
 
-export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = null }: Props) {
+export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = null, scenario = null }: Props) {
   const { t, format, locale } = useI18n();
   const c = t.capacity;
 
@@ -51,13 +55,15 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
   }, [activeIdents, airport.runways]);
   const servers = useMemo(() => runwayServers(airport, idents), [airport, idents]);
 
-  const [preset, setPreset] = useState<FleetPreset>("shortHaul");
-  const [arrDemand, setArrDemand] = useState<number | null>(null);
-  const [depDemand, setDepDemand] = useState<number | null>(null);
-  const [minRadarNm, setMinRadarNm] = useState(3);
-  const [windOverride, setWindOverride] = useState<string | null>(null);
-  const [roleOverride, setRoleOverride] = useState<Record<string, RunwayRole>>({});
-  const [seed, setSeed] = useState(1);
+  const [preset, setPreset] = useState<FleetPreset>(scenario?.fleet ?? "shortHaul");
+  const [arrDemand, setArrDemand] = useState<number | null>(scenario?.arrivals ?? null);
+  const [depDemand, setDepDemand] = useState<number | null>(scenario?.departures ?? null);
+  const [minRadarNm, setMinRadarNm] = useState(scenario?.minRadarNm ?? 3);
+  const [windOverride, setWindOverride] = useState<string | null>(
+    scenario?.headwindKt !== undefined ? String(scenario.headwindKt) : null,
+  );
+  const [roleOverride, setRoleOverride] = useState<Record<string, RunwayRole>>(scenario?.roles ?? {});
+  const [seed, setSeed] = useState(scenario?.seed ?? 1);
 
   const mix = FLEET_PRESETS[preset];
   const headwind = windOverride !== null && Number.isFinite(parseFloat(windOverride)) ? parseFloat(windOverride) : Math.round(headwindKt);
@@ -110,19 +116,41 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
   const min = (sec: number) => `${(sec / 60).toLocaleString(locale, { maximumFractionDigits: 1 })} ${c.minUnit}`;
   const perHour = (n: number) => `${Math.round(n).toLocaleString(locale)}${c.perHour}`;
 
+  const link = () =>
+    shareUrl(
+      capacityQuery({
+        arrivals: arr,
+        departures: dep,
+        fleet: preset,
+        headwindKt: headwind,
+        minRadarNm,
+        roles: Object.fromEntries(servers.map((srv, i) => [srv.idents.join("/"), roles[i]])),
+        seed,
+      }),
+      "capacity",
+    );
+
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="capacity-panel">
+    <section id="capacity" className="scroll-mt-20 rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="capacity-panel">
+      {scenario && (
+        <p className="mb-4 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">
+          🔗 {t.share.fromLink}
+        </p>
+      )}
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{c.title}</h2>
           <p className="mt-1 text-xs text-slate-500">{c.subtitle}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <CopyLinkButton getUrl={link} />
         <button
           onClick={() => setSeed((n) => n + 1)}
           className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 transition hover:border-sky-500 hover:text-sky-300"
         >
           ↻ {c.rerun}
         </button>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Airport, Metar } from "@/lib/types";
 import { recommendRunway } from "@/lib/wind";
@@ -22,6 +22,7 @@ import { WeatherCard } from "./WeatherCard";
 import { TrafficPanel } from "./TrafficPanel";
 import { PerformancePanel, type PerformanceRequest } from "./PerformancePanel";
 import { matchAircraftType } from "@/lib/aircraft";
+import { parseScenario } from "@/lib/scenario";
 import { CapacityPanel } from "./CapacityPanel";
 import { ForecastPanel } from "./ForecastPanel";
 import type { MapTraffic } from "./AirportMap";
@@ -100,8 +101,28 @@ function useTraffic(airport: Airport) {
   return { ...data, state };
 }
 
+const noSubscribe = () => () => {};
+
+/**
+ * The page query string, read on the client only. The airport pages are
+ * prerendered without it (useSearchParams would opt the whole dashboard out
+ * of prerendering), so the server snapshot is empty and the panels that use
+ * it are remounted with the shared inputs right after hydration.
+ */
+function useLocationSearch() {
+  return useSyncExternalStore(noSubscribe, () => window.location.search, () => "");
+}
+
 export function AirportDashboard({ airport }: { airport: Airport }) {
   const { t, format, locale } = useI18n();
+  const search = useLocationSearch();
+  const scenario = useMemo(() => parseScenario(search), [search]);
+  // The hash (#performance / #capacity) is applied before the dashboard has
+  // rendered on the client, so scroll to the shared panel once it is there.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (search && id) document.getElementById(id)?.scrollIntoView();
+  }, [search]);
   const [metar, setMetar] = useState<Metar | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
@@ -291,20 +312,23 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
 
         <div className="lg:col-span-3">
           <PerformancePanel
-            key={perf?.key ?? 0}
+            key={`${perf?.key ?? 0}|${search}`}
             airport={airport}
             metar={metar}
             recommendedIdent={bestIdent}
             request={perf?.request ?? null}
+            scenario={scenario.performance}
           />
         </div>
 
         <div className="lg:col-span-3">
           <CapacityPanel
+            key={search}
             airport={airport}
             activeIdents={activeIdents}
             headwindKt={hasWind && analysis.best ? analysis.best.steady.headwind : 0}
             liveDemand={liveDemand}
+            scenario={scenario.capacity}
           />
         </div>
       </div>

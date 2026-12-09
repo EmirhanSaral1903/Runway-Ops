@@ -16,6 +16,8 @@ import {
 } from "@/lib/performance";
 import type { Airport, Metar, Runway, RunwayEnd } from "@/lib/types";
 import { windComponents } from "@/lib/wind";
+import { performanceQuery, shareUrl, type PerformanceScenario } from "@/lib/scenario";
+import { CopyLinkButton } from "./CopyLinkButton";
 
 type Mode = "takeoff" | "landing";
 type Field = "oat" | "qnh" | "windDir" | "windSpeed";
@@ -35,6 +37,8 @@ interface Props {
   metar: Metar | null;
   recommendedIdent: string | null;
   request?: PerformanceRequest | null;
+  /** Inputs from a shared link (used when there is no aircraft request). */
+  scenario?: PerformanceScenario | null;
 }
 
 interface EndInfo {
@@ -62,22 +66,32 @@ function endsOf(airport: Airport): EndInfo[] {
   ]);
 }
 
-export function PerformancePanel({ airport, metar, recommendedIdent, request = null }: Props) {
+export function PerformancePanel({ airport, metar, recommendedIdent, request = null, scenario = null }: Props) {
   const { t, format, locale } = useI18n();
   const p = t.performance;
   const ends = useMemo(() => endsOf(airport), [airport]);
 
-  // The dashboard remounts this panel (new key) for each request, so the
-  // request only needs to seed the initial state.
-  const initialType = (request && getAircraftType(request.typeCode)) || AIRCRAFT_TYPES[0];
-  const [mode, setMode] = useState<Mode>(request?.mode ?? "takeoff");
+  // The dashboard remounts this panel (new key) for each request or shared
+  // link, so they only need to seed the initial state.
+  const shared = request ? null : scenario;
+  const initialType = getAircraftType(request?.typeCode ?? shared?.type ?? "") ?? AIRCRAFT_TYPES[0];
+  const initialMode: Mode = request?.mode ?? shared?.mode ?? "takeoff";
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [typeCode, setTypeCode] = useState(initialType.code);
   const [massKg, setMassKg] = useState(
-    request?.mode === "landing" ? Math.round(initialType.mlw * 0.9) : initialType.mtow,
+    shared?.massKg ?? (initialMode === "landing" ? Math.round(initialType.mlw * 0.9) : initialType.mtow),
   );
-  const [endIdent, setEndIdent] = useState<string | null>(request?.endIdent ?? null);
-  const [condition, setCondition] = useState<RunwayCondition>("dry");
-  const [overrides, setOverrides] = useState<Partial<Record<Field, string>>>({});
+  const sharedEnd = ends.find((e) => e.end.ident === shared?.rwy)?.end.ident ?? null;
+  const [endIdent, setEndIdent] = useState<string | null>(request?.endIdent ?? sharedEnd);
+  const [condition, setCondition] = useState<RunwayCondition>(shared?.condition ?? "dry");
+  const [overrides, setOverrides] = useState<Partial<Record<Field, string>>>(() => {
+    const o: Partial<Record<Field, string>> = {};
+    if (shared?.oatC !== undefined) o.oat = String(shared.oatC);
+    if (shared?.qnhHpa !== undefined) o.qnh = String(shared.qnhHpa);
+    if (shared?.windDir !== undefined) o.windDir = String(shared.windDir);
+    if (shared?.windSpeedKt !== undefined) o.windSpeed = String(shared.windSpeedKt);
+    return o;
+  });
 
   const ac = getAircraftType(typeCode) ?? AIRCRAFT_TYPES[0];
   const maxMass = mode === "takeoff" ? ac.mtow : ac.mlw;
@@ -139,6 +153,22 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
   const ft = (n: number) => `${Math.round(n).toLocaleString(locale)} ft`;
   const kg = (n: number) => `${Math.round(n).toLocaleString(locale)} kg`;
 
+  const link = () =>
+    shareUrl(
+      performanceQuery({
+        mode,
+        type: ac.code,
+        massKg: mass,
+        rwy: selected.end.ident,
+        condition,
+        oatC: oat,
+        qnhHpa: qnh,
+        windDir,
+        windSpeedKt: windSpeed,
+      }),
+      "performance",
+    );
+
   return (
     <section id="performance" className="scroll-mt-20 rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="performance-panel">
       {request && (
@@ -146,11 +176,18 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
           ✈ {format(p.fromTraffic, { callsign: request.callsign, adsb: request.adsbType, model: ac.name })}
         </p>
       )}
+      {shared && (
+        <p className="mb-4 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">
+          🔗 {t.share.fromLink}
+        </p>
+      )}
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{p.title}</h2>
           <p className="mt-1 text-xs text-slate-500">{p.subtitle}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <CopyLinkButton getUrl={link} />
         <div className="flex rounded-lg border border-slate-700 p-0.5 text-sm" role="tablist">
           {(["takeoff", "landing"] as const).map((md) => (
             <button
@@ -165,6 +202,7 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
               {p.mode[md]}
             </button>
           ))}
+        </div>
         </div>
       </header>
 

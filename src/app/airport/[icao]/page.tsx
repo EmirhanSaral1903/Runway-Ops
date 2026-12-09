@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/airport/[icao]">)
   if (!airport) return { title: "Runway Ops" };
   return {
     title: `${airport.icao} · ${airport.name} — Runway Ops`,
-    description: `Runways, live wind and active runway for ${airport.name} (${airport.icao}).`,
+    description: `Live wind, active runway, runway forecast, take-off & landing performance, capacity simulation and live traffic for ${airport.name} (${airport.icao}).`,
   };
 }
 

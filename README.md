@@ -19,6 +19,7 @@ The modules are connected:
 
 - Click an aircraft on the map to open the performance calculator for its type, set to landing or take-off on the runway it is using.
 - The capacity simulation can take its demand from the live traffic.
+- Performance and capacity scenarios can be shared as links, and every page has its own social preview image.
 
 > ⚠️ Educational project. Not for operational, navigational or flight-planning use.
 
@@ -160,7 +161,23 @@ The results:
 
 ![Capacity simulation at London Heathrow: queue over time, delay vs. demand curve and runway timeline](docs/screenshots/guide-7-capacity.png)
 
-### 9. Switch language, or use it on a phone
+### 9. Share a scenario
+
+The performance and capacity panels both have a **Copy link** button. The link holds every input of that panel:
+
+- **Performance:** take-off or landing, aircraft, mass, runway, runway condition, temperature, QNH and wind.
+- **Capacity:** demand, fleet mix, headwind, radar minimum, runway roles and the random-traffic seed.
+
+Opening the link fills the panel with the same values and scrolls to it, so the other person sees exactly the same result. Weather values are stored too, so the result doesn't change when the METAR does. Two examples:
+
+- [Boeing 737-800 landing on a wet runway 24L at Sabiha Gökçen](https://runway-ops-nu.vercel.app/airport/LTFJ?mode=landing&ac=B738&mass=60000&rwy=24L&cond=wet&oat=25&qnh=1009&wdir=240&wspd=12#performance)
+- [Heathrow with 40 arrivals and 38 departures an hour](https://runway-ops-nu.vercel.app/airport/EGLL?arr=40&dep=38&fleet=hub&radar=2.5&seed=3#capacity)
+
+When a page is shared on social media or in a chat app, a preview card is shown: the airport, its runway facts and a sketch of its runway layout.
+
+![Social preview card for Istanbul Airport: ICAO and IATA codes, name, runway count, longest runway, elevation and a runway sketch](docs/screenshots/social-preview-ltfm.png)
+
+### 10. Switch language, or use it on a phone
 
 The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones.
 
@@ -205,8 +222,10 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
 - **Linked modules:**
   - aircraft on the map or in the traffic table → performance calculator for that type and runway
   - live ADS-B demand → capacity simulation
+- **Shareable scenarios:** a *Copy link* button stores the performance or capacity inputs in the URL.
+- **Social preview images:** generated per airport (runway sketch and facts) and for the home page.
 - **English / Turkish** throughout.
-- **Tested & automated:** 80+ unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
+- **Tested & automated:** 85 unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
 
 ---
 
@@ -334,6 +353,22 @@ The four modules were built separately. This step makes them work as one system.
 
 > **Design note:** the departure log is updated inside the traffic-polling callback rather than in an effect, which keeps React's "no state updates in effects" and "no refs during render" lint rules happy.
 
+### Step 11 — Shareable scenario links & social preview images
+
+- **Scenario links** (`src/lib/scenario.ts`):
+  - `performanceQuery` / `capacityQuery` turn a panel's inputs into short query parameters (`?mode=landing&ac=B738&mass=60000…`).
+  - `parseScenario` reads them back strictly: unknown aircraft, conditions or fleet mixes are dropped, and numbers are clamped to the ranges the panels accept, so a hand-edited link can't break a panel. Tests include a full round trip.
+  - The panels seed their initial state from the scenario, the same way an aircraft click does.
+- **Keeping the pages prerendered:** `useSearchParams` would make the whole dashboard render on the client. The dashboard reads `window.location.search` with `useSyncExternalStore` instead, with an empty server snapshot. The prerendered HTML stays the same, and the two panels are remounted with the shared values right after hydration. The page then scrolls to `#performance` or `#capacity`.
+- **Copy link** uses the Clipboard API. When it isn't allowed, the link is shown in a text box to copy by hand.
+- **Social preview images** (`opengraph-image.tsx`, `src/lib/og/card.tsx`):
+  - Generated with `next/og`.
+  - The airport card shows the codes, name, runway count, longest runway, elevation and a runway sketch drawn from the runway coordinates.
+  - The 12 popular airports' cards are built at build time; the others are generated on demand.
+  - `metadataBase` in the root layout makes the image URLs absolute; `summary_large_image` is used for X/Twitter.
+
+> **Finding:** the image renderer doesn't support SVG `<text>`, so the north marker on the runway sketch is drawn as a path.
+
 ---
 
 ## How it works
@@ -458,10 +493,13 @@ src/lib/
   performance.ts            atmosphere, take-off & landing model, calibration, max mass
   capacity.ts               runway capacity & delay simulation (event-driven, ICAO wake separation)
   geo.ts                    local planar projection for runway geometry
+  scenario.ts               shareable scenario links (query string ↔ panel inputs)
+  og/card.tsx               shared parts of the social preview images
 src/components/             dashboard, map, diagram, traffic, runway table, performance & capacity panels, SVG charts
 src/app/
   page.tsx                  home (search + featured airports, static)
   airport/[icao]/page.tsx   dashboard (12 popular airports prerendered, others on demand)
+  opengraph-image.tsx       social preview images (home and airport/[icao])
   api/airports              search endpoint
   api/metar/[icao]          cached METAR proxy
   api/taf/[icao]            cached TAF proxy
@@ -497,7 +535,7 @@ npm run dev          # http://localhost:3000
 - [x] Runway capacity and delay simulation
 - [x] Runway forecast from the TAF
 - [x] Link the modules: aircraft on the map → its performance, live demand → capacity
-- [ ] Shareable scenario links and social preview images
+- [x] Shareable scenario links and social preview images
 
 ## Data sources
 
@@ -529,7 +567,8 @@ npm run dev          # http://localhost:3000
 4. Pist analizinde rüzgar bileşenlerini inceleyin. Pist tahmini panelinde önümüzdeki saatlerde pist değişikliği beklenip beklenmediğini görün.
 5. Performans panelinde uçak tipini, ağırlığı, pisti ve pist durumunu seçip sonucu görün. Hava girdileri METAR'dan otomatik dolar; "ya şöyle olsaydı" senaryoları için değiştirebilirsiniz.
 6. Haritada veya trafik tablosunda bir uçağın **Performans →** düğmesine basın; hesaplayıcı o uçağın tipi ve kullandığı pistle açılır. Kapasite panelinde **Canlı talebi kullan** ile simülasyonu o anki trafikle çalıştırın. Talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin.
-7. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
+7. Performans veya kapasite panelindeki **Bağlantıyı kopyala** düğmesiyle senaryoyu paylaşın. Bağlantıyı açan kişi aynı değerleri ve aynı sonucu görür. Sayfalar sosyal medyada paylaşıldığında havalimanının pist çizimiyle bir önizleme kartı görünür.
+8. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
 
 **Geliştirme sırası:**
 
@@ -543,6 +582,7 @@ npm run dev          # http://localhost:3000
 8. Kapasite ve gecikme simülasyonu
 9. TAF ile pist tahmini
 10. Modüllerin birbirine bağlanması
+11. Paylaşılabilir senaryo bağlantıları ve önizleme görselleri
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 

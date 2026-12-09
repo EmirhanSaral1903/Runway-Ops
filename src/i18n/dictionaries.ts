@@ -221,6 +221,11 @@ const en = {
     method:
       "Each hour's prevailing wind (base, FM and completed BECMG groups) is run through the same runway analysis as the METAR. Like a tower, the forecast keeps the runway in use in calm or variable wind, or while its tailwind stays at 5 kt or less, its crosswind at 20 kt or less and no other direction offers more than 8 kt extra headwind. A change is only reported when traffic would turn around. TEMPO/PROB winds are checked separately.",
   },
+  share: {
+    copy: "Copy link",
+    copied: "Link copied",
+    fromLink: "Opened from a shared link — the inputs below are the ones that were shared.",
+  },
   footer: {
     data: "Data: OurAirports (public domain), aviationweather.gov METAR, ADS-B from adsb.lol (ODbL) and OpenSky Network.",
     disclaimer: "For educational use only — not for operational or navigational purposes.",
@@ -442,6 +447,11 @@ const tr: Dictionary = {
     issued: "yayım {time}",
     method:
       "Her saatin hâkim rüzgarı (ana grup, FM ve tamamlanmış BECMG grupları) METAR ile aynı pist analizinden geçirilir. Tahmin, bir kule gibi, sakin veya değişken rüzgarda ya da kuyruk rüzgarı 5 kt, yan rüzgarı 20 kt ve altında kaldıkça ve başka bir yön 8 kt'den fazla ek karşı rüzgar sunmadıkça kullanılan pisti korur. Yalnızca trafiğin yön değiştireceği durumda değişiklik bildirilir. TEMPO/PROB rüzgarları ayrıca kontrol edilir.",
+  },
+  share: {
+    copy: "Bağlantıyı kopyala",
+    copied: "Bağlantı kopyalandı",
+    fromLink: "Paylaşılan bir bağlantıdan açıldı — aşağıdaki değerler paylaşılan değerlerdir.",
   },
   footer: {
     data: "Veri: OurAirports (kamu malı), aviationweather.gov METAR, ADS-B: adsb.lol (ODbL) ve OpenSky Network.",
