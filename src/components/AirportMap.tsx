@@ -327,13 +327,21 @@ export function AirportMap({ airport, activeEnds, traffic, onAircraftSelect }: P
       map.getCanvas().style.cursor = "";
     });
 
-    // Move aircraft between polls by dead reckoning.
+    // Move aircraft between polls by dead reckoning, but only while the map
+    // is on screen: each update redraws the WebGL canvas.
+    let onScreen = true;
+    const visibility = new IntersectionObserver((entries) => {
+      onScreen = entries.some((e) => e.isIntersecting);
+    });
+    visibility.observe(container.current);
     const timer = setInterval(() => {
+      if (!onScreen || document.hidden) return;
       const src = map.getSource("aircraft") as GeoJSONSource | undefined;
       if (src && trafficRef.current) src.setData(aircraftGeoJson(trafficRef.current, Date.now()));
     }, 1000);
 
     return () => {
+      visibility.disconnect();
       clearInterval(timer);
       map.remove();
       mapRef.current = null;
