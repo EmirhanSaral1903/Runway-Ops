@@ -33,6 +33,8 @@ export interface CapacityScenario {
   /** Role per runway server, keyed by its idents joined with "/" (e.g. "27L/27R"). */
   roles?: Record<string, RunwayRole>;
   seed?: number;
+  /** Closed runways, by runway id (e.g. "06R/24L"). */
+  closed?: string[];
 }
 
 export interface Scenario {
@@ -84,6 +86,10 @@ export function parseScenario(search: string | URLSearchParams): Scenario {
     const r = oneOf(role ?? null, ROLES);
     if (key && r && key.split("/").every((id) => RUNWAY_IDENT.test(id))) roles[key.toUpperCase()] = r;
   }
+  const closed = (q.get("closed") ?? "")
+    .split(",")
+    .map((id) => id.toUpperCase())
+    .filter((id) => id.split("/").length === 2 && id.split("/").every((e) => RUNWAY_IDENT.test(e)));
   const capacity = compact<CapacityScenario>({
     arrivals: num(q.get("arr"), 0, 80),
     departures: num(q.get("dep"), 0, 80),
@@ -92,6 +98,7 @@ export function parseScenario(search: string | URLSearchParams): Scenario {
     minRadarNm: num(q.get("radar"), 2.5, 3, 0.5),
     roles: Object.keys(roles).length ? roles : undefined,
     seed: num(q.get("seed"), 1, 1_000_000),
+    closed: closed.length ? closed : undefined,
   });
 
   return { performance, capacity };
@@ -112,7 +119,7 @@ export function performanceQuery(s: Required<PerformanceScenario>): URLSearchPar
 }
 
 export function capacityQuery(s: Required<CapacityScenario>): URLSearchParams {
-  return new URLSearchParams({
+  const q = new URLSearchParams({
     arr: String(s.arrivals),
     dep: String(s.departures),
     fleet: s.fleet,
@@ -123,6 +130,8 @@ export function capacityQuery(s: Required<CapacityScenario>): URLSearchParams {
       .join(","),
     seed: String(s.seed),
   });
+  if (s.closed.length) q.set("closed", s.closed.join(","));
+  return q;
 }
 
 /** Absolute link to the current page with the given query and section anchor. */

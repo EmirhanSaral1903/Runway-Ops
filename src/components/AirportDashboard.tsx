@@ -184,6 +184,10 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
     [airport.runways, metar],
   );
   const bestIdent = hasWind ? (analysis.best?.end.ident ?? null) : null;
+  const capacityWind = useMemo(
+    () => (metar ? { dir: metar.windDir, speedKt: metar.windSpeedKt, gustKt: metar.windGustKt } : null),
+    [metar],
+  );
   const activeIdents = useMemo(
     () => (hasWind ? analysis.active.map((a) => a.end.ident) : []),
     [hasWind, analysis.active],
@@ -364,6 +368,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
             airport={airport}
             activeIdents={activeIdents}
             headwindKt={hasWind && analysis.best ? analysis.best.steady.headwind : 0}
+            wind={capacityWind}
             liveDemand={liveDemand}
             scenario={scenario.capacity}
           />

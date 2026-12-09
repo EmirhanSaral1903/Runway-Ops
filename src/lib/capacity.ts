@@ -16,9 +16,9 @@
  * Parallel runways closer than 760 m are treated as one runway (dependent);
  * runways further apart are independent. Educational simplification.
  */
-import type { Airport, RunwayEnd } from "./types";
+import type { Airport, Runway, RunwayEnd } from "./types";
 import { runwayFrame } from "./traffic";
-import { angleDiff } from "./wind";
+import { angleDiff, recommendRunway } from "./wind";
 
 export type WakeCat = "L" | "M" | "H" | "J";
 export const WAKE_CATS: WakeCat[] = ["L", "M", "H", "J"];
@@ -361,4 +361,57 @@ export function defaultRoles(count: number): RunwayRole[] {
   if (count <= 1) return ["mixed"];
   const arrivals = Math.ceil(count / 2);
   return Array.from({ length: count }, (_, i) => (i < arrivals ? "arrivals" : "departures"));
+}
+
+/** Where traffic goes when some runways are closed. */
+export interface ClosurePlan {
+  /** Runways still open. */
+  runways: Runway[];
+  /** Runway ends in use after the closure. */
+  idents: string[];
+  /** Wind on the first end in use (null without wind data). */
+  headwindKt: number | null;
+  crosswindKt: number | null;
+  /** False when no open runway is within the wind limits (the least bad one is used). */
+  withinLimits: boolean;
+  /** Traffic had to change direction: none of the ends in use before is still open. */
+  directionChanged: boolean;
+}
+
+/**
+ * Runway use after closing the runways in `closedIds` (runway ids such as
+ * "06R/24L"). Ends already in use on open runways are kept, as a tower would;
+ * otherwise the best open runway for the wind takes over.
+ */
+export function planWithClosures(
+  airport: Airport,
+  closedIds: readonly string[],
+  activeIdents: readonly string[],
+  wind: { dir: number | null; speedKt: number; gustKt: number | null } | null,
+): ClosurePlan {
+  const runways = airport.runways.filter((r) => !closedIds.includes(r.id));
+  const openEnds = new Set(runways.flatMap((r) => r.ends.map((e) => e.ident)));
+  const kept = activeIdents.filter((id) => openEnds.has(id));
+  if (runways.length === 0) {
+    return { runways, idents: [], headwindKt: null, crosswindKt: null, withinLimits: false, directionChanged: true };
+  }
+
+  if (!wind) {
+    const longest = [...runways].sort((a, b) => b.lengthFt - a.lengthFt)[0];
+    const idents = kept.length ? kept : [longest.ends[0].ident];
+    return { runways, idents, headwindKt: null, crosswindKt: null, withinLimits: true, directionChanged: kept.length === 0 };
+  }
+
+  const rec = recommendRunway(runways, wind.dir, wind.speedKt, wind.gustKt);
+  const keptEnd = kept.length ? rec.ranked.find((r) => r.end.ident === kept[0]) : undefined;
+  const chosen = keptEnd && keptEnd.withinLimits ? keptEnd : (rec.best ?? rec.ranked[0]);
+  const idents = chosen === keptEnd ? kept : rec.best ? rec.active.map((a) => a.end.ident) : [chosen.end.ident];
+  return {
+    runways,
+    idents,
+    headwindKt: chosen.steady.headwind,
+    crosswindKt: Math.abs(chosen.steady.crosswind),
+    withinLimits: chosen.withinLimits,
+    directionChanged: !idents.some((id) => activeIdents.includes(id)),
+  };
 }

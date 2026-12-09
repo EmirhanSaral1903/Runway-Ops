@@ -8,6 +8,7 @@ import {
   FLEET_PRESETS,
   generateDemand,
   queueOverTime,
+  planWithClosures,
   runwayServers,
   saturationCapacity,
   simulate,
@@ -29,6 +30,8 @@ interface Props {
   activeIdents: readonly string[];
   /** Headwind on final for the recommended runway, kt. */
   headwindKt: number;
+  /** Current wind, used to pick a runway when the one in use is closed. */
+  wind?: { dir: number | null; speedKt: number; gustKt: number | null } | null;
   /** Current demand estimated from live ADS-B traffic. */
   liveDemand?: { arrivals: number; departures: number; observedMin: number } | null;
   /** Inputs from a shared link; the dashboard remounts the panel when it changes. */
@@ -43,7 +46,7 @@ const CURVE_SEEDS = [11, 22, 33, 44];
 const PRACTICAL_DELAY_S = 240;
 const ROLES: RunwayRole[] = ["mixed", "arrivals", "departures"];
 
-export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = null, scenario = null }: Props) {
+export function CapacityPanel({ airport, activeIdents, headwindKt, wind = null, liveDemand = null, scenario = null }: Props) {
   const { t, format, locale } = useI18n();
   const c = t.capacity;
 
@@ -53,7 +56,22 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
     const longest = [...airport.runways].sort((a, b) => b.lengthFt - a.lengthFt)[0];
     return longest ? [longest.ends[0].ident] : [];
   }, [activeIdents, airport.runways]);
-  const servers = useMemo(() => runwayServers(airport, idents), [airport, idents]);
+  const baseServers = useMemo(() => runwayServers(airport, idents), [airport, idents]);
+
+  // Closed runways: traffic moves to the remaining ones (same direction if possible).
+  const [closed, setClosed] = useState<string[]>(
+    () => scenario?.closed?.filter((id) => airport.runways.some((r) => r.id === id)) ?? [],
+  );
+  const plan = useMemo(
+    () => (closed.length ? planWithClosures(airport, closed, idents, wind) : null),
+    [airport, closed, idents, wind],
+  );
+  const servers = useMemo(
+    () => (plan ? runwayServers({ ...airport, runways: plan.runways }, plan.idents) : baseServers),
+    [plan, airport, baseServers],
+  );
+  const toggleClosed = (id: string) =>
+    setClosed((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
 
   const [preset, setPreset] = useState<FleetPreset>(scenario?.fleet ?? "shortHaul");
   const [arrDemand, setArrDemand] = useState<number | null>(scenario?.arrivals ?? null);
@@ -66,7 +84,8 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
   const [seed, setSeed] = useState(scenario?.seed ?? 1);
 
   const mix = FLEET_PRESETS[preset];
-  const headwind = windOverride !== null && Number.isFinite(parseFloat(windOverride)) ? parseFloat(windOverride) : Math.round(headwindKt);
+  const liveHeadwind = Math.round(plan?.headwindKt ?? headwindKt);
+  const headwind = windOverride !== null && Number.isFinite(parseFloat(windOverride)) ? parseFloat(windOverride) : liveHeadwind;
   const defaults = defaultRoles(servers.length);
   const roles = servers.map((s, i) => roleOverride[s.idents.join("/")] ?? defaults[i]);
   const roleKey = roles.join(",");
@@ -78,8 +97,8 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
   // Default demand: ~70 % of what the runways can handle, split evenly.
   // Computed from a fixed baseline so that changing the settings doesn't move the demand.
   const balancedCapacity = useMemo(
-    () => saturationCapacity(0.5, FLEET_PRESETS.shortHaul, { headwindKt: 0, minRadarNm: 3, roles: defaultRoles(servers.length) }),
-    [servers.length],
+    () => saturationCapacity(0.5, FLEET_PRESETS.shortHaul, { headwindKt: 0, minRadarNm: 3, roles: defaultRoles(baseServers.length) }),
+    [baseServers.length],
   );
   const arr = arrDemand ?? Math.round(balancedCapacity * 0.35);
   const dep = depDemand ?? Math.round(balancedCapacity * 0.35);
@@ -90,6 +109,17 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
     return { result, stats: summarize(result), queue: queueOverTime(result, HOURS) };
   }, [arr, dep, mix, settings, seed]);
   const capacity = useMemo(() => saturationCapacity(arrShare, mix, settings), [arrShare, mix, settings]);
+
+  // With closures: the same traffic on all runways, for comparison.
+  const baseHeadwind = windOverride !== null && Number.isFinite(parseFloat(windOverride)) ? parseFloat(windOverride) : Math.round(headwindKt);
+  const baseline = useMemo(() => {
+    if (!plan) return null;
+    const set: SimSettings = { headwindKt: baseHeadwind, minRadarNm, roles: defaultRoles(baseServers.length) };
+    return {
+      capacity: saturationCapacity(arrShare, mix, set),
+      avgDelay: summarize(simulate(generateDemand(arr, dep, mix, HOURS, seed), set)).avgDelay,
+    };
+  }, [plan, baseHeadwind, minRadarNm, baseServers.length, arrShare, mix, arr, dep, seed]);
 
   // Mean delay as total demand grows (same arrival/departure split).
   const curve = useMemo(() => {
@@ -126,6 +156,7 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
         minRadarNm,
         roles: Object.fromEntries(servers.map((srv, i) => [srv.idents.join("/"), roles[i]])),
         seed,
+        closed,
       }),
       "capacity",
     );
@@ -241,10 +272,76 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
             </ul>
             {servers.some((srv) => srv.idents.length > 1) && <p className="mt-1.5 text-[11px] text-slate-400">{c.dependentNote}</p>}
           </div>
+
+          <div>
+            <div className="mb-1 text-xs text-slate-400">{c.closure.title}</div>
+            <div className="flex flex-wrap gap-2">
+              {airport.runways.map((rw) => {
+                const isClosed = closed.includes(rw.id);
+                // Keep at least one runway open.
+                const last = !isClosed && closed.length >= airport.runways.length - 1;
+                return (
+                  <button
+                    key={rw.id}
+                    type="button"
+                    aria-pressed={isClosed}
+                    disabled={last}
+                    onClick={() => toggleClosed(rw.id)}
+                    className={`rounded-md border px-2 py-1 font-mono text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                      isClosed
+                        ? "border-rose-500/60 bg-rose-500/15 text-rose-200 line-through"
+                        : "border-slate-700 bg-slate-950/60 text-slate-200 hover:border-rose-500/60"
+                    }`}
+                  >
+                    {isClosed ? "⛔ " : ""}
+                    {rw.id}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-400">{c.closure.hint}</p>
+          </div>
         </div>
 
         {/* Results */}
         <div className="flex flex-col gap-4">
+          {plan && baseline && (
+            <div
+              className={`rounded-xl border p-4 text-sm ${
+                capacity < baseline.capacity - 0.5
+                  ? "border-rose-500/30 bg-rose-500/10 text-rose-100"
+                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
+              }`}
+              data-testid="closure-impact"
+            >
+              <div className="text-xs uppercase tracking-wider opacity-80">
+                {format(c.closure.impact, { runways: closed.join(", ") })}
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                <div>
+                  <div className="text-xs opacity-70">{c.capacity}</div>
+                  <div className="font-mono text-lg font-bold">
+                    {perHour(baseline.capacity)} → {perHour(capacity)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs opacity-70">{c.avgDelay}</div>
+                  <div className="font-mono text-lg font-bold">
+                    {min(baseline.avgDelay)} → {min(s.avgDelay)}
+                  </div>
+                </div>
+              </div>
+              <p className="mt-2 text-xs opacity-80">
+                {plan.directionChanged
+                  ? format(c.closure.moved, { runways: plan.idents.join(" / ") })
+                  : format(c.closure.kept, { runways: plan.idents.join(" / ") })}
+                {plan.crosswindKt !== null &&
+                  " " + format(c.closure.wind, { head: Math.round(plan.headwindKt ?? 0), cross: Math.round(plan.crosswindKt) })}
+              </p>
+              {capacity > baseline.capacity + 0.5 && <p className="mt-1 text-xs opacity-80">{c.closure.better}</p>}
+              {!plan.withinLimits && <p className="mt-1 text-xs font-semibold text-rose-200">⚠ {c.closure.outOfLimits}</p>}
+            </div>
+          )}
           <div className={`rounded-xl border p-4 ${levelStyle}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>

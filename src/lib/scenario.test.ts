@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { capacityQuery, parseScenario, performanceQuery } from "./scenario";
 
 describe("parseScenario", () => {
+  it("reads closed runways and drops malformed ids", () => {
+    expect(parseScenario("?closed=06R/24L,bad,16l/34r").capacity).toEqual({ closed: ["06R/24L", "16L/34R"] });
+  });
+
   it("returns nulls for an empty query", () => {
     expect(parseScenario("")).toEqual({ performance: null, capacity: null });
   });
@@ -62,6 +66,7 @@ describe("parseScenario", () => {
       minRadarNm: 3,
       roles: { "16L/16R": "mixed" as const, "07": "arrivals" as const },
       seed: 7,
+      closed: ["16L/34R", "07/25"],
     };
     const query = new URLSearchParams([...performanceQuery(perf), ...capacityQuery(cap)]);
     expect(parseScenario(query)).toEqual({ performance: perf, capacity: cap });

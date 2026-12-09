@@ -6,6 +6,7 @@ import {
   generateDemand,
   queueOverTime,
   runwayServers,
+  planWithClosures,
   saturationCapacity,
   simulate,
   summarize,
@@ -142,5 +143,68 @@ describe("runwayServers", () => {
   it("picks default roles", () => {
     expect(defaultRoles(1)).toEqual(["mixed"]);
     expect(defaultRoles(3)).toEqual(["arrivals", "arrivals", "departures"]);
+  });
+});
+
+describe("planWithClosures", () => {
+  const REF = { lat: 40, lon: 30 };
+  const end = (ident: string, x: number, y: number, headingTrue: number) => ({
+    ident,
+    ...fromLocalMeters(x, y, REF.lat, REF.lon),
+    headingTrue,
+    elevationFt: 0,
+    displacedThresholdFt: 0,
+  });
+  const rw = (id: string, a: ReturnType<typeof end>, b: ReturnType<typeof end>, lengthFt = 10000) => ({
+    id,
+    lengthFt,
+    widthFt: 150,
+    surface: "ASP",
+    lighted: true,
+    ends: [a, b] as [typeof a, typeof b],
+  });
+  const airport: Airport = {
+    icao: "TEST",
+    iata: null,
+    name: "",
+    city: "",
+    country: "",
+    type: "large_airport",
+    ...REF,
+    elevationFt: 0,
+    runways: [
+      rw("36L/18R", end("36L", -1000, -1500, 0), end("18R", -1000, 1500, 180)),
+      rw("36R/18L", end("36R", 1000, -1500, 0), end("18L", 1000, 1500, 180)),
+      rw("09/27", end("09", -1500, 0, 90), end("27", 1500, 0, 270), 8000),
+    ],
+  };
+  const north = { dir: 360, speedKt: 12, gustKt: null };
+
+  it("keeps the remaining parallel in the same direction", () => {
+    const plan = planWithClosures(airport, ["36L/18R"], ["36L", "36R"], north);
+    expect(plan.idents).toEqual(["36R"]);
+    expect(plan.runways.map((r) => r.id)).toEqual(["36R/18L", "09/27"]);
+    expect(plan.directionChanged).toBe(false);
+    expect(plan.headwindKt).toBeCloseTo(12);
+  });
+
+  it("moves traffic to the crossing runway when both parallels close", () => {
+    const plan = planWithClosures(airport, ["36L/18R", "36R/18L"], ["36L", "36R"], north);
+    expect(plan.directionChanged).toBe(true);
+    // A 12 kt north wind is a pure crosswind on 09/27, still within limits.
+    expect(["09", "27"]).toContain(plan.idents[0]);
+    expect(plan.crosswindKt).toBeCloseTo(12);
+    expect(plan.withinLimits).toBe(true);
+  });
+
+  it("flags a closure that leaves no runway within limits", () => {
+    const plan = planWithClosures(airport, ["36L/18R", "36R/18L"], ["36L", "36R"], { dir: 360, speedKt: 30, gustKt: null });
+    expect(plan.withinLimits).toBe(false);
+    expect(plan.idents).toHaveLength(1);
+  });
+
+  it("uses the longest open runway without wind data", () => {
+    const plan = planWithClosures(airport, ["36L/18R", "36R/18L"], ["36L"], null);
+    expect(plan.idents).toEqual(["09"]);
   });
 });
