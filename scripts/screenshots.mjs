@@ -62,6 +62,16 @@ const SHOTS = [
   { file: "guide-3-traffic.png", path: "/airport/LTFM", locale: "en", width: 1440, height: 2600, ready: "Recommended runway", clip: sectionByHeading("Live traffic") },
   { file: "guide-4-runways.png", path: "/airport/LTFM", locale: "en", width: 1440, height: 2600, ready: "Recommended runway", wait: 2000, clip: sectionByHeading("Runway analysis") },
   {
+    file: "guide-4b-forecast.png",
+    path: "/airport/KDEN",
+    locale: "en",
+    width: 1440,
+    height: 3400,
+    ready: "Runway forecast (TAF)",
+    wait: 6000,
+    clip: `document.querySelector("[data-testid=forecast-panel]")`,
+  },
+  {
     file: "guide-5-takeoff.png",
     path: "/airport/LTFJ",
     locale: "en",

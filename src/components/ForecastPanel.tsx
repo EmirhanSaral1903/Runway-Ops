@@ -1,0 +1,225 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/i18n/I18nProvider";
+import { runwayForecast, type HourForecast, type Taf, type Wind } from "@/lib/taf";
+import type { Airport } from "@/lib/types";
+
+interface Props {
+  airport: Airport;
+  /** Runway ends in use now (recommended end first). */
+  activeIdents: readonly string[];
+}
+
+const REFRESH_MS = 30 * 60 * 1000;
+
+type Tone = "same" | "change" | "none";
+const TONE: Record<Tone, string> = {
+  same: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  change: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  none: "border-rose-500/40 bg-rose-500/15 text-rose-300",
+};
+
+const hourUtc = (t: number) => `${String(new Date(t * 1000).getUTCHours()).padStart(2, "0")}Z`;
+
+function windText(w: Wind | null, calm: string) {
+  if (!w) return "–";
+  if (w.speedKt < 1) return calm;
+  const dir = w.dir === null ? "VRB" : String(w.dir).padStart(3, "0");
+  return `${dir}/${w.speedKt}${w.gustKt ? `G${w.gustKt}` : ""}`;
+}
+
+export function ForecastPanel({ airport, activeIdents }: Props) {
+  const { t, format, locale } = useI18n();
+  const f = t.forecast;
+  const [data, setData] = useState<{ taf: Taf | null; now: number } | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/taf/${airport.icao}`);
+        if (!res.ok) throw new Error(String(res.status));
+        const json = (await res.json()) as { taf: Taf | null };
+        if (cancelled) return;
+        setData({ taf: json.taf, now: Math.floor(Date.now() / 1000) });
+        setState("ready");
+      } catch {
+        if (!cancelled) setState("error");
+      }
+    };
+    load();
+    const id = setInterval(load, REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [airport.icao]);
+
+  const forecast = useMemo(
+    () => (data?.taf ? runwayForecast(data.taf, airport.runways, activeIdents, data.now) : null),
+    [data, airport.runways, activeIdents],
+  );
+
+  const dayTime = (sec: number) =>
+    new Date(sec * 1000).toLocaleString(locale, {
+      timeZone: "UTC",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    }) + " UTC";
+
+  const current = activeIdents.length ? activeIdents : (forecast?.hours[0]?.active ?? []);
+  const toneOf = (h: HourForecast): Tone => (h.best === null ? "none" : current.includes(h.best) ? "same" : "change");
+  const tempoHours = forecast?.hours.filter((h) => h.temporary?.differs) ?? [];
+
+  return (
+    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="forecast-panel">
+      <header className="mb-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{f.title}</h2>
+        <p className="mt-1 text-xs text-slate-500">{f.subtitle}</p>
+      </header>
+
+      {state === "loading" && <p className="text-sm text-slate-500">{f.loading}</p>}
+      {state === "error" && <p className="text-sm text-rose-300">{f.error}</p>}
+      {state === "ready" && !data?.taf && <p className="text-sm text-slate-500">{f.unavailable}</p>}
+
+      {forecast && data?.taf && (
+        <>
+          {/* Headline */}
+          {forecast.changes.length > 0 ? (
+            <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+              <div className="text-xs uppercase tracking-wider text-amber-300/80">{f.changeExpected}</div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-mono text-3xl font-black text-amber-200">
+                  {forecast.changes[0].from ?? "–"} → {forecast.changes[0].to ?? f.noRunway}
+                </span>
+                <span className="text-sm text-amber-100/80">{format(f.around, { time: dayTime(forecast.changes[0].time) })}</span>
+              </div>
+              {forecast.changes.length > 1 && (
+                <ul className="mt-2 flex flex-wrap gap-2 text-xs text-amber-100/80">
+                  {forecast.changes.slice(1).map((c) => (
+                    <li key={c.time} className="rounded-md bg-amber-500/10 px-2 py-1">
+                      <span className="font-mono font-bold">
+                        {c.from ?? "–"} → {c.to ?? f.noRunway}
+                      </span>{" "}
+                      · {dayTime(c.time)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+              <div className="text-xs uppercase tracking-wider text-emerald-300/80">{f.noChange}</div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+                <span className="font-mono text-3xl font-black text-emerald-200">{current[0] ?? "–"}</span>
+                <span className="text-sm text-emerald-100/80">{format(f.until, { time: dayTime(data.taf.validTo) })}</span>
+              </div>
+            </div>
+          )}
+
+          {tempoHours.length > 0 && (
+            <p className="mb-4 rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2 text-xs text-slate-300">
+              ⚠ {format(f.tempoWarning, { from: hourUtc(tempoHours[0].time), to: hourUtc(tempoHours[tempoHours.length - 1].time + 3600) })}
+            </p>
+          )}
+
+          {/* Hourly strip */}
+          <div className="-mx-5 overflow-x-auto px-5 pb-2">
+            <ol className="flex min-w-max gap-1.5">
+              {forecast.hours.map((h) => (
+                <HourCell key={h.time} h={h} tone={toneOf(h)} calm={f.calm} labels={f} />
+              ))}
+            </ol>
+          </div>
+
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
+            <Legend className={TONE.same} label={f.legend.same} />
+            <Legend className={TONE.change} label={f.legend.change} />
+            <Legend className={TONE.none} label={f.legend.none} />
+            <li className="flex items-center gap-1.5">
+              <span className="inline-block h-3 w-3 rounded-sm border border-dashed border-slate-400" />
+              {f.legend.transition}
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="text-amber-300">▲</span>
+              {f.legend.tempo}
+            </li>
+          </ul>
+
+          <details className="mt-4 text-xs text-slate-500">
+            <summary className="cursor-pointer text-slate-400 hover:text-slate-200">
+              {f.raw} · {format(f.issued, { time: dayTime(Date.parse(data.taf.issuedAt) / 1000) })}
+            </summary>
+            <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-950/80 p-3 font-mono text-slate-300">{data.taf.raw}</pre>
+          </details>
+          <p className="mt-3 text-xs leading-relaxed text-slate-500">{f.method}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Legend({ className, label }: { className: string; label: string }) {
+  return (
+    <li className="flex items-center gap-1.5">
+      <span className={`inline-block h-3 w-3 rounded-sm border ${className}`} />
+      {label}
+    </li>
+  );
+}
+
+function HourCell({
+  h,
+  tone,
+  calm,
+  labels,
+}: {
+  h: HourForecast;
+  tone: Tone;
+  calm: string;
+  labels: { becoming: string; kept: string; tempoTitle: string };
+}) {
+  const isMidnight = new Date(h.time * 1000).getUTCHours() === 0;
+  const tempo = h.temporary;
+  const title = [
+    `${hourUtc(h.time)} · ${windText(h.wind, calm)}`,
+    h.transition ? labels.becoming : null,
+    h.kept ? labels.kept : null,
+    tempo ? `${labels.tempoTitle}: ${windText(tempo.wind, calm)}${tempo.probability ? ` (PROB${tempo.probability})` : ""}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return (
+    <li
+      title={title}
+      className={`relative flex w-16 flex-col items-center gap-1 rounded-lg border px-1 py-2 ${
+        h.transition ? "border-dashed border-slate-500" : "border-slate-800"
+      } ${isMidnight ? "ml-2" : ""} bg-slate-950/50`}
+    >
+      {tempo?.differs && <span className="absolute -top-1.5 right-1 text-[10px] text-amber-300">▲</span>}
+      <span className="font-mono text-[11px] text-slate-400">{hourUtc(h.time)}</span>
+      <WindArrow wind={h.wind} />
+      <span className="font-mono text-[10px] text-slate-300">{windText(h.wind, calm)}</span>
+      <span className={`mt-0.5 w-full rounded border text-center font-mono text-xs font-bold ${TONE[tone]}`}>{h.best ?? "—"}</span>
+    </li>
+  );
+}
+
+/** Arrow pointing where the wind blows to (meteorological direction + 180°). */
+function WindArrow({ wind }: { wind: Wind | null }) {
+  if (!wind || wind.dir === null || wind.speedKt < 1) {
+    return <span className="flex h-5 items-center text-xs text-slate-500">{wind && wind.dir === null && wind.speedKt >= 1 ? "↻" : "·"}</span>;
+  }
+  return (
+    <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden>
+      <g transform={`rotate(${(wind.dir + 180) % 360} 10 10)`}>
+        <line x1="10" y1="16" x2="10" y2="4" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
+        <path d="M6 8 L10 3 L14 8" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}

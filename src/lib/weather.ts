@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { normalizeMetar, type AwcMetar } from "./metar";
 import type { Metar } from "./types";
+import { normalizeTaf, type AwcTaf, type Taf } from "./taf";
 
 const AWC_URL = "https://aviationweather.gov/api/data/metar";
 
@@ -23,4 +24,25 @@ export async function getMetar(icao: string): Promise<Metar | null> {
   if (!text.trim()) return null;
   const list = JSON.parse(text) as AwcMetar[];
   return list.length ? normalizeMetar(list[0]) : null;
+}
+
+const AWC_TAF_URL = "https://aviationweather.gov/api/data/taf";
+
+/**
+ * Latest TAF for an airport. TAFs are issued every 6 hours (amended when
+ * needed), so a 30-minute cache is plenty. Returns null when none exists.
+ */
+export async function getTaf(icao: string): Promise<Taf | null> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 1800, expire: 3600 });
+
+  const res = await fetch(`${AWC_TAF_URL}?ids=${encodeURIComponent(icao)}&format=json`, {
+    headers: { "User-Agent": "RunwayOps/0.1 (educational project)" },
+  });
+  if (res.status === 204) return null;
+  if (!res.ok) throw new Error(`aviationweather.gov responded ${res.status}`);
+  const text = await res.text();
+  if (!text.trim()) return null;
+  const list = JSON.parse(text) as AwcTaf[];
+  return list.length ? normalizeTaf(list[0]) : null;
 }

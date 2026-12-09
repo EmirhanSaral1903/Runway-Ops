@@ -6,13 +6,14 @@
 
 **[Live demo → runway-ops-nu.vercel.app](https://runway-ops-nu.vercel.app/)** · e.g. [Istanbul (LTFM)](https://runway-ops-nu.vercel.app/airport/LTFM), [Sabiha Gökçen (LTFJ)](https://runway-ops-nu.vercel.app/airport/LTFJ), [London Heathrow (EGLL)](https://runway-ops-nu.vercel.app/airport/EGLL)
 
-Runway Ops brings five things together for any of ~4,400 airports worldwide:
+Runway Ops brings six things together for any of ~4,400 airports worldwide:
 
 1. **Wind & active runway:** the latest METAR is broken down into headwind, tailwind and crosswind for every runway end, and the best runway direction is recommended.
-2. **Live traffic:** ADS-B aircraft are drawn on the map, and each one is classified as arriving, departing or rolling. This shows which runways are *actually* in use, which is then compared with the recommendation.
-3. **Take-off & landing performance:** a calibrated physics model works out whether a given aircraft type and weight fits each runway in the current weather.
-4. **Capacity & delay simulation:** an event-driven queue model with ICAO wake-turbulence separation shows how many movements per hour the runways in use can handle and how delays build up as demand grows.
-5. **Bilingual interface:** English and Turkish.
+2. **Runway forecast:** the official TAF is turned into an hour-by-hour runway direction, showing when a runway change is expected.
+3. **Live traffic:** ADS-B aircraft are drawn on the map, and each one is classified as arriving, departing or rolling. This shows which runways are *actually* in use, which is then compared with the recommendation.
+4. **Take-off & landing performance:** a calibrated physics model works out whether a given aircraft type and weight fits each runway in the current weather.
+5. **Capacity & delay simulation:** an event-driven queue model with ICAO wake-turbulence separation shows how many movements per hour the runways in use can handle and how delays build up as demand grows.
+6. **Bilingual interface:** English and Turkish.
 
 > ⚠️ Educational project. Not for operational, navigational or flight-planning use.
 
@@ -70,7 +71,20 @@ The recommended end is highlighted, along with any parallel runways used in the 
 
 ![Runway analysis table with headwind, tailwind and crosswind per runway end](docs/screenshots/guide-4-runways.png)
 
-### 5. Calculate take-off performance
+### 5. See when the runway will change
+
+**Runway forecast (TAF)** uses the airport's official terminal forecast (TAF). It works out the prevailing wind for each hour, runs it through the same runway analysis as the METAR, and shows the result as an hour-by-hour strip:
+
+- **Each hour shows** its UTC time, a wind arrow, the wind (e.g. `320/20G30`) and the runway end that would be in use.
+- **Colour:** the same direction as now is green, a different direction is amber, and no runway within limits is red.
+- **Markers:** a dashed border marks a BECMG change in progress; ▲ marks a temporary (TEMPO/PROB) wind that could push the runway out of limits.
+- **The headline** names the next runway change and its time, followed by any later changes.
+
+The raw TAF is one click away. In the example below, Denver is expected to turn from 16R to 25 at 15Z, and then to 34L at 17Z when the wind strengthens to 320°/20 kt gusting 30.
+
+![Runway forecast at Denver: hour-by-hour strip with two expected runway changes](docs/screenshots/guide-4b-forecast.png)
+
+### 6. Calculate take-off performance
 
 In **Take-off & landing performance**:
 
@@ -98,13 +112,13 @@ The table underneath repeats the calculation for every runway end; click a row t
 
 ![Take-off calculation for a Boeing 737-800 at Sabiha Gökçen](docs/screenshots/guide-5-takeoff.png)
 
-### 6. Calculate landing performance
+### 7. Calculate landing performance
 
 Switch to the **Landing** tab. The calculator now uses landing mass (up to MLW), shows VREF, and measures against the **landing distance available**, which is shortened by any displaced threshold. Contaminated runways (snow, ice) make the required distance much longer.
 
 ![Landing calculation on a snow-covered runway, Turkish interface](docs/screenshots/guide-6-landing-tr.png)
 
-### 7. Simulate runway capacity and delays
+### 8. Simulate runway capacity and delays
 
 **Runway capacity & delay simulation** shows how much traffic the runways in use can take.
 
@@ -128,7 +142,7 @@ The results:
 
 ![Capacity simulation at London Heathrow: queue over time, delay vs. demand curve and runway timeline](docs/screenshots/guide-7-capacity.png)
 
-### 8. Switch language, or use it on a phone
+### 9. Switch language, or use it on a phone
 
 The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones.
 
@@ -154,6 +168,10 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   - limit checks
   - the recommended runway plus parallel runways used in the same direction
 - **Runway diagram:** an SVG schematic with a wind arrow.
+- **Runway forecast from the TAF:**
+  - an hour-by-hour runway direction and the expected change times
+  - BECMG transitions and TEMPO/PROB warnings
+  - tower-like rules for keeping the runway in use
 - **Live ADS-B traffic:**
   - arrival, departure and runway-roll detection
   - runway use observed from traffic compared with the wind-based recommendation
@@ -167,7 +185,7 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
   - capacity and practical capacity, delay statistics
   - three charts: queue over time, delay vs. demand, runway timeline
 - **English / Turkish** throughout.
-- **Tested & automated:** 60+ unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
+- **Tested & automated:** 75+ unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
 
 ---
 
@@ -271,6 +289,16 @@ The tests check that:
 >
 > **Sanity check:** a single runway gives about 43 arrivals/h on its own, 46 departures/h on its own, or 66 movements/h in mixed mode. These are realistic orders of magnitude. A 25 kt headwind lowers the mixed figure to about 57/h.
 
+### Step 9 — Runway forecast from the TAF
+
+`src/lib/taf.ts` normalises the aviationweather.gov TAF JSON (base, FM, BECMG, TEMPO and PROB groups; VRB winds) and builds the hourly runway forecast. The TAF is fetched through a cached route (`/api/taf/[icao]`, 30 min). `src/components/ForecastPanel.tsx` shows the strip.
+
+> **Finding:** simply running every hour through the runway recommendation gave unrealistic results.
+> - **Calm or variable wind** made the forecast jump to the longest runway. For example, Denver's `VRB06KT` flipped the flow back to 16R.
+> - **Every small wind shift** turned traffic around.
+>
+> Real towers keep the runway in use while it stays comfortable. A tower-style hysteresis was therefore added (see *How it works*), and tests cover both keeping and switching. With it, Denver's TAF gives two sensible changes instead of three.
+
 ---
 
 ## How it works
@@ -336,6 +364,18 @@ A pure physics model is only as good as its inputs. Published brochure figures, 
 
 It does **not** model engine failure (V1, accelerate-stop), obstacle clearance, flap options or engine flat-rating. For real-world use, always use certified performance data.
 
+### Runway forecast
+
+For each hour of the TAF:
+
+1. **Prevailing wind:** the base group, every FM group that has started, and every BECMG group whose change is complete. A BECMG still in progress marks the hour as *changing*.
+2. **Analysis:** that wind goes through the same runway analysis as the METAR.
+3. **Keeping the runway in use:** the runway already in use is kept, as long as it is within limits and one of these holds:
+   - the wind is calm or variable, or
+   - its tailwind is ≤ 5 kt, its crosswind ≤ 20 kt, and no other direction offers more than 8 kt extra headwind.
+4. **Changes:** a change is only reported when the new runway is not one of the ends already in use, so a switch between parallels doesn't count.
+5. **Temporary winds:** the strongest TEMPO/PROB wind valid that hour is checked separately and flagged when it would push the runway out of limits.
+
 ### Capacity simulation
 
 Flights are generated as a random (Poisson) stream at the requested rates and served first-come first-served on each queue. Each runway remembers its last arrival and last departure.
@@ -375,7 +415,8 @@ scripts/
 src/lib/
   wind.ts                   wind components, runway ranking, parallel-runway grouping
   airports.ts               in-memory airport index + search (server-only)
-  weather.ts                METAR fetch with `use cache` (5 min)
+  weather.ts                METAR (5 min) and TAF (30 min) fetch with `use cache`
+  taf.ts                    TAF normalisation and hour-by-hour runway forecast
   adsb.ts                   ADS-B providers (adsb.lol → OpenSky), cached 15 s
   traffic.ts                approach / departure / roll classification, dead reckoning
   aircraft.ts               aircraft type data (masses, wing area, thrust, reference lengths)
@@ -388,6 +429,7 @@ src/app/
   airport/[icao]/page.tsx   dashboard (12 popular airports prerendered, others on demand)
   api/airports              search endpoint
   api/metar/[icao]          cached METAR proxy
+  api/taf/[icao]            cached TAF proxy
   api/traffic/[icao]        cached ADS-B proxy
 src/i18n/                   typed EN/TR dictionaries + client provider
 ```
@@ -418,11 +460,14 @@ npm run dev          # http://localhost:3000
 - [x] Live aircraft (ADS-B) and observed runway-use detection
 - [x] Take-off / landing distance calculator
 - [x] Runway capacity and delay simulation
+- [x] Runway forecast from the TAF
+- [ ] Link the modules: aircraft on the map → its performance, live demand → capacity
+- [ ] Shareable scenario links and social preview images
 
 ## Data sources
 
 - Airports and runways: [OurAirports](https://ourairports.com/data/) (public domain)
-- Weather: [aviationweather.gov](https://aviationweather.gov/data/api/) METAR API
+- Weather: [aviationweather.gov](https://aviationweather.gov/data/api/) METAR and TAF APIs
 - Live aircraft: [adsb.lol](https://adsb.lol/) (ODbL) and [OpenSky Network](https://opensky-network.org/)
 - Map tiles: [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles, © OpenStreetMap contributors
 - Aircraft figures: approximate public manufacturer data. They are used only for calibration, not certified data.
@@ -436,16 +481,17 @@ npm run dev          # http://localhost:3000
 **Neler yapar:**
 
 1. **Rüzgar ve aktif pist:** Son METAR'dan her pist ucu için karşı, kuyruk ve yan rüzgar bileşenlerini hesaplar ve en uygun pisti önerir.
-2. **Canlı trafik:** ADS-B verisindeki uçakları haritada gösterir ve her birini yaklaşma, kalkış veya pistte olarak sınıflandırır. Böylece gerçekte kullanılan pistleri rüzgar önerisiyle karşılaştırır.
-3. **Kalkış ve iniş performansı:** Seçilen uçak tipi, ağırlık, pist durumu ve hava koşullarında gereken ve mevcut mesafeyi karşılaştırır. V-hızlarını, yoğunluk irtifasını ve azami kalkış ağırlığını verir.
-4. **Kapasite ve gecikme simülasyonu:** ICAO iz türbülansı ayrımlarıyla çalışan olay tabanlı bir kuyruk modelidir. Kullanılan pistlerin saatte kaç hareket kaldırabildiğini ve talep arttıkça gecikmenin nasıl büyüdüğünü gösterir. Grafikler: bekleyen uçaklar, talebe göre gecikme eğrisi ve pist zaman çizelgesi.
+2. **Pist tahmini:** Resmî meydan tahminini (TAF) saat saat pist yönüne çevirir ve pist değişikliğinin ne zaman bekleneceğini gösterir.
+3. **Canlı trafik:** ADS-B verisindeki uçakları haritada gösterir ve her birini yaklaşma, kalkış veya pistte olarak sınıflandırır. Böylece gerçekte kullanılan pistleri rüzgar önerisiyle karşılaştırır.
+4. **Kalkış ve iniş performansı:** Seçilen uçak tipi, ağırlık, pist durumu ve hava koşullarında gereken ve mevcut mesafeyi karşılaştırır. V-hızlarını, yoğunluk irtifasını ve azami kalkış ağırlığını verir.
+5. **Kapasite ve gecikme simülasyonu:** ICAO iz türbülansı ayrımlarıyla çalışan olay tabanlı bir kuyruk modelidir. Kullanılan pistlerin saatte kaç hareket kaldırabildiğini ve talep arttıkça gecikmenin nasıl büyüdüğünü gösterir. Grafikler: bekleyen uçaklar, talebe göre gecikme eğrisi ve pist zaman çizelgesi.
 
 **Siteyi kullanma:**
 
 1. Arama kutusuna ICAO/IATA kodu, havalimanı ya da şehir adı yazın.
 2. Harita, hava durumu ve pist diyagramına bakın.
 3. Canlı trafik panelinde hangi pistlerin kullanıldığını görün.
-4. Pist analizinde rüzgar bileşenlerini inceleyin.
+4. Pist analizinde rüzgar bileşenlerini inceleyin. Pist tahmini panelinde önümüzdeki saatlerde pist değişikliği beklenip beklenmediğini görün.
 5. Performans panelinde uçak tipini, ağırlığı, pisti ve pist durumunu seçip sonucu görün. Hava girdileri METAR'dan otomatik dolar; "ya şöyle olsaydı" senaryoları için değiştirebilirsiniz.
 6. Kapasite panelinde talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin.
 7. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
@@ -460,6 +506,7 @@ npm run dev          # http://localhost:3000
 6. Canlı ADS-B
 7. Performans hesaplayıcı
 8. Kapasite ve gecikme simülasyonu
+9. TAF ile pist tahmini
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 
