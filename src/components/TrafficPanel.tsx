@@ -5,6 +5,7 @@ import type { Airport } from "@/lib/types";
 import { distanceNm, type Aircraft, type AircraftStatus, type RunwayUseObservation, type TrafficSnapshot } from "@/lib/traffic";
 import { STATUS_COLORS } from "@/lib/statusColors";
 import { matchAircraftType } from "@/lib/aircraft";
+import type { GoAround } from "@/lib/goaround";
 
 interface Props {
   airport: Airport;
@@ -14,6 +15,10 @@ interface Props {
   state: "loading" | "ready" | "error";
   /** Open the performance calculator for an aircraft. */
   onSelect?: (id: string) => void;
+  /** Go-arounds detected while the page has been open (last hour, newest first). */
+  goArounds?: readonly GoAround[];
+  /** When traffic polling started (ms), to say how long we have been watching. */
+  since?: number | null;
 }
 
 const AGREEMENT_STYLES = {
@@ -25,7 +30,7 @@ const AGREEMENT_STYLES = {
 
 const ORDER: Record<AircraftStatus["kind"], number> = { rolling: 0, arrival: 1, departure: 2, ground: 3, airborne: 4 };
 
-export function TrafficPanel({ airport, snapshot, statuses, observation, state, onSelect }: Props) {
+export function TrafficPanel({ airport, snapshot, statuses, observation, state, onSelect, goArounds = [], since = null }: Props) {
   const { t, format, locale } = useI18n();
 
   const rows = (snapshot?.aircraft ?? [])
@@ -118,6 +123,34 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state, 
                   }) + " UTC",
               })}
             </p>
+          </div>
+
+          <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-3" data-testid="go-arounds">
+            <h3 className="mb-1 text-xs uppercase tracking-wider text-slate-400">{t.traffic.goAround.title}</h3>
+            {goArounds.length === 0 ? (
+              <p className="text-sm text-slate-400">
+                {format(t.traffic.goAround.none, {
+                  min: since ? Math.max(1, Math.round((Date.parse(snapshot.fetchedAt) - since) / 60000)) : 0,
+                })}
+              </p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {goArounds.map((g) => (
+                  <li key={g.id + g.time} className="flex flex-wrap gap-x-2 text-amber-300">
+                    <span className="font-mono font-semibold">{g.callsign}</span>
+                    <span>
+                      {format(t.traffic.goAround.entry, {
+                        rwy: g.runwayEnd,
+                        ft: Math.max(0, g.lowestAglFt).toLocaleString(locale),
+                        time:
+                          new Date(g.time).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + "Z",
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-1 text-xs text-slate-400">{t.traffic.goAround.note}</p>
           </div>
 
           <div className="-mx-5 max-h-80 overflow-auto px-5 lg:mx-0 lg:px-0">

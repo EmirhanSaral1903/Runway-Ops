@@ -1,0 +1,178 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/i18n/I18nProvider";
+import { larger, summarizeAirport, type AirportComparison, type Better } from "@/lib/compare";
+import type { Airport, Metar } from "@/lib/types";
+import { AirportSearch } from "./AirportSearch";
+
+type Load = { icao: string; metar: Metar | null; state: "ready" | "error" };
+
+/** Latest METAR for an airport; null while loading. */
+function useMetar(icao: string | null): Load | null {
+  const [data, setData] = useState<Load | null>(null);
+  useEffect(() => {
+    if (!icao) return;
+    let cancelled = false;
+    fetch(`/api/metar/${icao}`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ metar: Metar | null }>) : Promise.reject(res.status)))
+      .then((json) => !cancelled && setData({ icao, metar: json.metar, state: "ready" }))
+      .catch(() => !cancelled && setData({ icao, metar: null, state: "error" }));
+    return () => {
+      cancelled = true;
+    };
+  }, [icao]);
+  return data && data.icao === icao ? data : null;
+}
+
+export function CompareView({ a, b }: { a: Airport | null; b: Airport | null }) {
+  const { t, format, locale } = useI18n();
+  const router = useRouter();
+  const metarA = useMetar(a?.icao ?? null);
+  const metarB = useMetar(b?.icao ?? null);
+
+  const go = (nextA: string | undefined, nextB: string | undefined) => {
+    const q = new URLSearchParams();
+    if (nextA) q.set("a", nextA);
+    if (nextB) q.set("b", nextB);
+    router.replace(`/compare${q.size ? `?${q}` : ""}`, { scroll: false });
+  };
+
+  const sumA = useMemo(() => (a && metarA ? summarizeAirport(a, metarA.metar) : null), [a, metarA]);
+  const sumB = useMemo(() => (b && metarB ? summarizeAirport(b, metarB.metar) : null), [b, metarB]);
+
+  const ft = (v: number | null) => (v === null ? "–" : `${v.toLocaleString(locale)} ft`);
+  const kt = (v: number | null) => (v === null ? "–" : `${v} kt`);
+  const wind = (m: Metar | null | undefined) =>
+    !m
+      ? "–"
+      : `${m.windDir === null ? "VRB" : `${String(m.windDir).padStart(3, "0")}°`} ${m.windSpeedKt}${m.windGustKt ? `G${m.windGustKt}` : ""} kt`;
+
+  type Row = { label: string; a: string; b: string; better?: Better };
+  const rows: Row[] =
+    a && b
+      ? [
+          { label: t.compare.rows.runways, a: String(a.runways.length), b: String(b.runways.length), better: larger(a.runways.length, b.runways.length) },
+          {
+            label: t.compare.rows.longest,
+            a: ft(sumA?.longestFt ?? null),
+            b: ft(sumB?.longestFt ?? null),
+            better: larger(sumA?.longestFt ?? null, sumB?.longestFt ?? null),
+          },
+          { label: t.compare.rows.elevation, a: ft(a.elevationFt), b: ft(b.elevationFt) },
+          { label: t.compare.rows.wind, a: wind(metarA?.metar), b: wind(metarB?.metar) },
+          { label: t.compare.rows.active, a: activeText(sumA), b: activeText(sumB) },
+          {
+            label: t.compare.rows.independent,
+            a: sumA?.withinLimits ? String(sumA.independent) : "–",
+            b: sumB?.withinLimits ? String(sumB.independent) : "–",
+          },
+          {
+            label: t.compare.rows.headwind,
+            a: kt(sumA?.headwindKt ?? null),
+            b: kt(sumB?.headwindKt ?? null),
+          },
+          {
+            label: t.compare.rows.crosswind,
+            a: kt(sumA?.crosswindKt ?? null),
+            b: kt(sumB?.crosswindKt ?? null),
+          },
+          {
+            label: t.compare.rows.capacity,
+            a: sumA?.capacity == null ? "–" : format(t.compare.perHour, { n: sumA.capacity }),
+            b: sumB?.capacity == null ? "–" : format(t.compare.perHour, { n: sumB.capacity }),
+            better: larger(sumA?.capacity ?? null, sumB?.capacity ?? null),
+          },
+        ]
+      : [];
+
+  function activeText(s: AirportComparison | null) {
+    if (!s || s.withinLimits === null) return "–";
+    if (!s.withinLimits) return t.compare.noneInLimits;
+    return s.active.join(" / ");
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      <Link href="/" className="text-sm text-slate-400 transition hover:text-sky-400">
+        ← {t.airport.back}
+      </Link>
+      <h1 className="mt-3 text-3xl font-bold text-white">{t.compare.title}</h1>
+      <p className="mt-1 text-slate-400">{t.compare.subtitle}</p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {([
+          ["a", a],
+          ["b", b],
+        ] as const).map(([side, airport]) => (
+          <div key={side} className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4" data-testid={`compare-${side}`}>
+            <p className="mb-2 text-xs uppercase tracking-wider text-slate-400">
+              {side === "a" ? t.compare.first : t.compare.second}
+            </p>
+            {airport ? (
+              <div className="mb-3">
+                <Link href={`/airport/${airport.icao}`} className="font-mono text-2xl font-black text-white hover:text-sky-300">
+                  {airport.icao}
+                </Link>
+                <p className="text-sm text-slate-300">{airport.name}</p>
+                <p className="text-xs text-slate-400">{[airport.city, airport.country].filter(Boolean).join(", ")}</p>
+              </div>
+            ) : (
+              <p className="mb-3 text-sm text-slate-400">{t.compare.pick}</p>
+            )}
+            <AirportSearch
+              compact
+              label={side === "a" ? t.compare.first : t.compare.second}
+              placeholder={t.compare.searchPlaceholder}
+              onPick={(p) => (side === "a" ? go(p.icao, b?.icao) : go(a?.icao, p.icao))}
+            />
+          </div>
+        ))}
+      </div>
+
+      {a && b && (
+        <section className="mt-6 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60 p-4" data-testid="compare-table">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{t.compare.now}</h2>
+            <button
+              type="button"
+              onClick={() => go(b.icao, a.icao)}
+              className="rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 transition hover:border-sky-500 hover:text-sky-300"
+            >
+              ⇄ {t.compare.swap}
+            </button>
+          </div>
+          <table className="w-full min-w-[420px] text-sm">
+            <thead>
+              <tr className="border-b border-slate-800 text-left text-xs text-slate-400">
+                <th className="py-2 pr-3 font-medium">
+                  <span className="sr-only">{t.compare.metric}</span>
+                </th>
+                <th className="py-2 pr-3 font-mono font-medium">{a.icao}</th>
+                <th className="py-2 font-mono font-medium">{b.icao}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className="border-b border-slate-800/60 last:border-0">
+                  <th scope="row" className="py-2 pr-3 text-left font-normal text-slate-400">
+                    {r.label}
+                  </th>
+                  <td className={`py-2 pr-3 ${r.better === "a" ? "font-semibold text-emerald-300" : "text-slate-200"}`}>{r.a}</td>
+                  <td className={`py-2 ${r.better === "b" ? "font-semibold text-emerald-300" : "text-slate-200"}`}>{r.b}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {(metarA?.state === "error" || metarB?.state === "error") && (
+            <p className="mt-3 text-xs text-rose-300">{t.compare.weatherError}</p>
+          )}
+          {(!metarA || !metarB) && <p className="mt-3 text-xs text-slate-400">{t.compare.loading}</p>}
+          <p className="mt-3 text-xs text-slate-400">{t.compare.note}</p>
+        </section>
+      )}
+    </div>
+  );
+}

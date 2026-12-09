@@ -5,7 +5,20 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { AirportSummary } from "@/lib/types";
 
-export function AirportSearch({ autoFocus = false, compact = false }: { autoFocus?: boolean; compact?: boolean }) {
+export function AirportSearch({
+  autoFocus = false,
+  compact = false,
+  onPick,
+  label,
+  placeholder,
+}: {
+  autoFocus?: boolean;
+  compact?: boolean;
+  /** Called with the chosen airport instead of opening its dashboard. */
+  onPick?: (a: AirportSummary) => void;
+  label?: string;
+  placeholder?: string;
+}) {
   const { t } = useI18n();
   const router = useRouter();
   const listId = useId();
@@ -55,7 +68,8 @@ export function AirportSearch({ autoFocus = false, compact = false }: { autoFocu
   const go = (a: AirportSummary) => {
     setOpen(false);
     setQuery("");
-    router.push(`/airport/${a.icao}`);
+    if (onPick) onPick(a);
+    else router.push(`/airport/${a.icao}`);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -79,7 +93,7 @@ export function AirportSearch({ autoFocus = false, compact = false }: { autoFocu
       <input
         type="search"
         role="combobox"
-        aria-label={t.search.label}
+        aria-label={label ?? t.search.label}
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open && results[active] ? `${listId}-${active}` : undefined}
@@ -88,7 +102,7 @@ export function AirportSearch({ autoFocus = false, compact = false }: { autoFocu
         onChange={(e) => setQuery(e.target.value)}
         onFocus={() => results.length && setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder={t.search.placeholder}
+        placeholder={placeholder ?? t.search.placeholder}
         className={`w-full rounded-xl border border-slate-700 bg-slate-900/80 text-slate-100 placeholder:text-slate-400 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 ${
           compact ? "px-3 py-1.5 text-sm" : "px-5 py-4 text-lg"
         }`}

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
 import { runwayForecast, type HourForecast, type Taf, type Wind } from "@/lib/taf";
 import type { Airport } from "@/lib/types";
+import { capacityForecast, RUNWAY_CHANGE_LOSS_MIN } from "@/lib/capacityForecast";
+import { LineChart } from "./LineChart";
 
 interface Props {
   airport: Airport;
@@ -60,6 +62,15 @@ export function ForecastPanel({ airport, activeIdents }: Props) {
   const forecast = useMemo(
     () => (data?.taf ? runwayForecast(data.taf, airport.runways, activeIdents, data.now) : null),
     [data, airport.runways, activeIdents],
+  );
+
+  const capacity = useMemo(
+    () => (forecast ? capacityForecast(forecast.hours, airport) : null),
+    [forecast, airport],
+  );
+  const lowest = capacity?.reduce<(typeof capacity)[number] | null>(
+    (low, h) => (!low || h.capacity < low.capacity ? h : low),
+    null,
   );
 
   const dayTime = (sec: number) =>
@@ -148,6 +159,38 @@ export function ForecastPanel({ airport, activeIdents }: Props) {
               {f.legend.tempo}
             </li>
           </ul>
+
+          {capacity && capacity.length > 1 && lowest && (
+            <figure className="mt-6" data-testid="capacity-forecast">
+              <figcaption className="mb-1 text-sm font-medium text-slate-300">{f.capacity.title}</figcaption>
+              <p className="mb-2 text-xs text-slate-400">
+                {format(f.capacity.lowest, {
+                  cap: `${lowest.capacity.toLocaleString(locale)}${t.capacity.perHour}`,
+                  time: hourUtc(lowest.time),
+                  runways: lowest.active.join(" / ") || f.noRunway,
+                })}
+                {lowest.change ? ` ${f.capacity.duringChange}` : ""}
+                {lowest.capacity === 0 ? ` ${f.capacity.noneInLimits}` : ""}
+              </p>
+              <LineChart
+                x={capacity.map((h) => h.time)}
+                series={[{ name: f.capacity.series, color: "#0ea5e9", values: capacity.map((h) => h.capacity) }]}
+                xFormat={hourUtc}
+                yFormat={(v) => String(Math.round(v))}
+                xLabel={f.capacity.time}
+                yLabel={f.capacity.axis}
+                marker={
+                  forecast.changes[0]
+                    ? { x: forecast.changes[0].time, label: `→ ${forecast.changes[0].to ?? f.noRunway}` }
+                    : undefined
+                }
+                ariaLabel={f.capacity.title}
+              />
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                {format(f.capacity.note, { loss: RUNWAY_CHANGE_LOSS_MIN })}
+              </p>
+            </figure>
+          )}
 
           <details className="mt-4 text-xs text-slate-400">
             <summary className="cursor-pointer text-slate-400 hover:text-slate-200">

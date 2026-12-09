@@ -117,3 +117,28 @@ test("closing a runway shows its impact and is kept in the share link", async ({
   await page.goto(url);
   await expect(panel.getByRole("button", { name: "09L/27R" })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("compare page shows two airports side by side", async ({ mocked: page }) => {
+  await page.goto("/compare?a=LTFM&b=LTFJ");
+  const table = page.getByTestId("compare-table");
+  // Both airports get the mocked 240/12 wind, so both use runway 24-ish ends and get a capacity.
+  await expect(table.getByText(/movements\/h/)).toHaveCount(2);
+  await expect(table.getByRole("columnheader").nth(1)).toHaveText("LTFM");
+
+  await table.getByRole("button", { name: /Swap/ }).click();
+  await expect(page).toHaveURL(/\/compare\?a=LTFJ&b=LTFM$/);
+  await expect(table.getByRole("columnheader").nth(1)).toHaveText("LTFJ");
+
+  await page.getByRole("combobox", { name: "Second airport" }).fill("heathrow");
+  await page.getByRole("option", { name: /EGLL/ }).click();
+  await expect(page).toHaveURL(/\/compare\?a=LTFJ&b=EGLL$/);
+  await expect(table.getByRole("columnheader").nth(2)).toHaveText("EGLL");
+});
+
+test("dashboard links to the comparison and watches for go-arounds", async ({ mocked: page }) => {
+  await openAirport(page, "/airport/LTFJ");
+  await expect(page.getByTestId("go-arounds")).toContainText("None seen");
+  await page.getByRole("link", { name: /Compare/ }).click();
+  await expect(page).toHaveURL(/\/compare\?a=LTFJ$/);
+  await expect(page.getByTestId("compare-a")).toContainText("LTFJ");
+});

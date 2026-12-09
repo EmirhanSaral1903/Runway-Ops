@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-for (const path of ["/", "/airport/EGLL"]) {
+for (const path of ["/", "/airport/EGLL", "/compare?a=LTFM&b=EGLL"]) {
   test(`no horizontal overflow on a phone: ${path}`, async ({ mocked: page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

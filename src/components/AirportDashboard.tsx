@@ -23,6 +23,7 @@ import { TrafficPanel } from "./TrafficPanel";
 import { PerformancePanel, type PerformanceRequest } from "./PerformancePanel";
 import { matchAircraftType } from "@/lib/aircraft";
 import { parseScenario } from "@/lib/scenario";
+import { detectGoAround, type GoAround, type TrackSample } from "@/lib/goaround";
 import { CapacityPanel } from "./CapacityPanel";
 import { ForecastPanel } from "./ForecastPanel";
 import { HistoryPanel } from "./HistoryPanel";
@@ -52,6 +53,10 @@ const TRAFFIC_RETRY_MS = 4 * 1000;
 
 /** How long departures stay in the log used for the live demand estimate. */
 const DEPARTURE_LOG_MS = 30 * 60 * 1000;
+/** How long each aircraft's track is kept for go-around detection. */
+const TRACK_MS = 10 * 60 * 1000;
+/** How long detected go-arounds stay listed. */
+const GO_AROUND_LOG_MS = 60 * 60 * 1000;
 
 interface TrafficData {
   snapshot: TrafficSnapshot;
@@ -60,6 +65,10 @@ interface TrafficData {
   departures: Map<string, number>;
   /** When polling first succeeded (ms). */
   since: number;
+  /** Recent samples per aircraft, oldest first. */
+  tracks: Map<string, TrackSample[]>;
+  /** Go-arounds detected in the last hour, newest first. */
+  goArounds: GoAround[];
 }
 
 /** Poll live ADS-B traffic while the tab is visible. */
@@ -86,11 +95,30 @@ function useTraffic(airport: Airport) {
           const departures = new Map(
             [...(prev?.departures ?? [])].filter(([, t]) => now - t <= DEPARTURE_LOG_MS),
           );
+          const tracks = new Map<string, TrackSample[]>();
+          let goArounds = (prev?.goArounds ?? []).filter((g) => now - g.time <= GO_AROUND_LOG_MS);
+          const elevation = airport.elevationFt ?? 0;
           for (const ac of snapshot.aircraft) {
-            if (departures.has(ac.id)) continue;
-            if (classifyAircraft(currentPosition(ac), airport).kind === "departure") departures.set(ac.id, now);
+            const status = classifyAircraft(currentPosition(ac), airport);
+            if (!departures.has(ac.id) && status.kind === "departure") departures.set(ac.id, now);
+            const track = [
+              ...(prev?.tracks.get(ac.id) ?? []).filter((t) => now - t.time <= TRACK_MS),
+              {
+                time: now,
+                status,
+                aglFt: ac.onGround ? 0 : ac.altitudeFt !== null ? ac.altitudeFt - elevation : null,
+                verticalRateFpm: ac.verticalRateFpm,
+                onGround: ac.onGround,
+              },
+            ];
+            tracks.set(ac.id, track);
+            const ga = detectGoAround(ac.id, ac.callsign ?? ac.id.toUpperCase(), track);
+            // One entry per approach: skip if this aircraft was already listed recently.
+            if (ga && !goArounds.some((g) => g.id === ga.id && ga.time - g.time < TRACK_MS)) {
+              goArounds = [ga, ...goArounds];
+            }
           }
-          return { snapshot, receivedAt: now, departures, since: prev?.since ?? now };
+          return { snapshot, receivedAt: now, departures, since: prev?.since ?? now, tracks, goArounds };
         });
         setState("ready");
       } catch {
@@ -300,16 +328,26 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
             {[airport.city, airport.country].filter(Boolean).join(", ")} · {t.airport.type[airport.type]}
           </p>
         </div>
-        <dl className="flex gap-6 text-sm">
+        <div className="flex items-end gap-6">
+          <dl className="flex gap-6 text-sm">
+            <div>
+              <dt className="text-xs text-slate-400">{t.airport.elevation}</dt>
+              <dd className="font-medium text-slate-200">{elevation}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-400">{t.airport.runways}</dt>
+              <dd className="font-medium text-slate-200">{airport.runways.length}</dd>
+            </div>
+          </dl>
           <div>
-            <dt className="text-xs text-slate-400">{t.airport.elevation}</dt>
-            <dd className="font-medium text-slate-200">{elevation}</dd>
+            <Link
+              href={`/compare?a=${airport.icao}`}
+              className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 transition hover:border-sky-500 hover:text-sky-300"
+            >
+              ⇄ {t.compare.open}
+            </Link>
           </div>
-          <div>
-            <dt className="text-xs text-slate-400">{t.airport.runways}</dt>
-            <dd className="font-medium text-slate-200">{airport.runways.length}</dd>
-          </div>
-        </dl>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -365,6 +403,8 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
             observation={observation}
             state={traffic.state}
             onSelect={selectAircraft}
+            goArounds={traffic.goArounds}
+            since={traffic.since}
           />
         </div>
 
