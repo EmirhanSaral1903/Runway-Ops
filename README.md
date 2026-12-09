@@ -1,6 +1,9 @@
 # Runway Ops
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
+![Unit tests](https://img.shields.io/badge/unit%20tests-85-brightgreen)
+![E2E tests](https://img.shields.io/badge/e2e%20tests-Playwright-2EAD33)
+![Lighthouse accessibility](https://img.shields.io/badge/Lighthouse%20a11y-100-brightgreen)
 
 **Airport operations dashboard: which runway is in use, why, can my aircraft use it, and how much traffic can it take?**
 
@@ -23,7 +26,9 @@ The modules are connected:
 
 > ⚠️ Educational project. Not for operational, navigational or flight-planning use.
 
-![Istanbul Airport (LTFM) dashboard: map with live traffic, METAR, runway diagram and the recommended runway](docs/screenshots/airport-ltfm.png)
+![Demo: searching for Istanbul, the dashboard with live traffic, opening the performance calculator from an aircraft, a snow-covered runway, the capacity simulation, copying a share link and switching to Turkish](docs/demo.gif)
+
+📄 **Case study:** [the problem, the approach, the hard parts and the results](docs/case-study.md) · [Türkçe](docs/case-study.tr.md)
 
 ## Contents
 
@@ -225,7 +230,11 @@ The **EN / TR** switch in the header changes the whole interface. The choice is 
 - **Shareable scenarios:** a *Copy link* button stores the performance or capacity inputs in the URL.
 - **Social preview images:** generated per airport (runway sketch and facts) and for the home page.
 - **English / Turkish** throughout.
-- **Tested & automated:** 85 unit tests; GitHub Actions runs lint, typecheck, tests and build on every push; deployed on Vercel.
+- **Tested & automated:**
+  - 85 unit tests (Vitest) for the domain logic
+  - 9 end-to-end tests (Playwright) with mocked weather and traffic
+  - Lighthouse CI on every push
+  - GitHub Actions runs lint → typecheck → unit tests → build → end-to-end tests → Lighthouse; deployed on Vercel
 
 ---
 
@@ -369,6 +378,34 @@ The four modules were built separately. This step makes them work as one system.
 
 > **Finding:** the image renderer doesn't support SVG `<text>`, so the north marker on the runway sketch is drawn as a path.
 
+### Step 12 — End-to-end tests, Lighthouse & polish
+
+- **Playwright end-to-end tests** (`e2e/`) run against the production build:
+  - search, the language switch and the not-found page
+  - the performance calculator, a shared link, and *Copy link* round-trips
+  - an aircraft on final opening the landing calculator for its type
+  - no horizontal overflow on a phone
+  - Weather and traffic APIs are mocked in the browser (`e2e/fixtures.ts`), so the tests don't depend on live data. One fixture is an A321 placed on a 4 NM final to 24L at Sabiha Gökçen; the test checks that it is detected as an arrival on 24L.
+- **Lighthouse CI** (`lighthouserc.cjs`) audits the home page and an airport page on every push (desktop preset, 3 runs). The build fails if accessibility or SEO drops below 95.
+- **Demo GIF:** `scripts/demo-gif.mjs` drives the live site with Playwright, captures frames and encodes them with `gifenc`, so it can be recorded again after any UI change.
+- **Case study:** [`docs/case-study.md`](docs/case-study.md).
+
+> **Findings & fixes:**
+> - **The LCP was the map's attribution.** Lighthouse measured a 6.7 s Largest Contentful Paint on a throttled phone. The largest element turned out to be MapLibre's attribution text, painted late after the map loaded. It is now rendered with the page, below the map: **LCP 0.8 s**, mobile performance 49 → 72.
+> - **Contrast:** secondary text was raised from `slate-500` to `slate-400` to pass WCAG AA, and the runway role selects got labels. Accessibility is now 100.
+> - **Shared links:** panels further up load later and pushed a shared panel down, so the page now keeps it in place until the layout settles or the user scrolls. The mass slider now starts at a round value, so a shared 60,000 kg no longer shows as 60,013 kg.
+>
+> **Lighthouse now:**
+>
+> | Page | Device | Performance | Accessibility | Best practices | SEO |
+> | --- | --- | --- | --- | --- | --- |
+> | Home | Desktop | 100 | 100 | 100 | 100 |
+> | Home | Phone (throttled) | 99 | 100 | 100 | 100 |
+> | Airport | Desktop | 85–90 | 100 | 100 | 100 |
+> | Airport | Phone (throttled) | ~72 | 100 | 100 | 100 |
+>
+> The rest of the airport page's cost is drawing the WebGL map on a throttled CPU.
+
 ---
 
 ## How it works
@@ -475,13 +512,15 @@ From these rules the simulation derives:
 | Language | TypeScript |
 | UI | React 19, Tailwind CSS 4 |
 | Map | MapLibre GL + OpenFreeMap vector tiles (no API key) |
-| Tests | Vitest |
+| Tests | Vitest (unit), Playwright (end-to-end), Lighthouse CI |
 | CI / hosting | GitHub Actions, Vercel |
 
 ```
 scripts/
   build-airports.ts         OurAirports CSV → compact JSON (src/data/airports.json)
   screenshots.mjs           README screenshots via the Chrome DevTools Protocol
+  demo-gif.mjs              README demo GIF (Playwright + gifenc)
+e2e/                        Playwright end-to-end tests with mocked APIs
 src/lib/
   wind.ts                   wind components, runway ranking, parallel-runway grouping
   airports.ts               in-memory airport index + search (server-only)
@@ -519,10 +558,13 @@ npm run dev          # http://localhost:3000
 | `npm run dev` | Start the dev server |
 | `npm run build` | Production build |
 | `npm test` | Run unit tests |
+| `npm run test:e2e` | Run the Playwright end-to-end tests (after `npm run build`; first run `npx playwright install chromium`) |
+| `npm run lighthouse` | Run Lighthouse CI against the production build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript check |
 | `npm run data:build` | Re-download and rebuild the airport/runway data set |
 | `npm run screenshots` | Re-capture the README screenshots (needs Chrome or Edge); pass a URL to use a local server |
+| `node scripts/demo-gif.mjs` | Re-record the demo GIF from the live site |
 
 ## Roadmap
 
@@ -536,6 +578,9 @@ npm run dev          # http://localhost:3000
 - [x] Runway forecast from the TAF
 - [x] Link the modules: aircraft on the map → its performance, live demand → capacity
 - [x] Shareable scenario links and social preview images
+- [x] End-to-end tests (Playwright), Lighthouse CI, demo GIF and case study
+- [ ] 24-hour wind history and wind rose
+- [ ] Runway closure scenario in the capacity simulation
 
 ## Data sources
 
@@ -550,6 +595,8 @@ npm run dev          # http://localhost:3000
 ## Türkçe özet
 
 **Runway Ops**, dünya genelinde ~4.400 havalimanı için çalışan bir havalimanı operasyon panelidir. Arayüz Türkçe ve İngilizce kullanılabilir.
+
+📄 Projenin hikâyesi, zorlukları ve sonuçları: [vaka çalışması (Türkçe)](docs/case-study.tr.md).
 
 **Neler yapar:**
 
@@ -583,6 +630,7 @@ npm run dev          # http://localhost:3000
 9. TAF ile pist tahmini
 10. Modüllerin birbirine bağlanması
 11. Paylaşılabilir senaryo bağlantıları ve önizleme görselleri
+12. Uçtan uca testler (Playwright), Lighthouse CI, demo GIF ve vaka çalışması
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 

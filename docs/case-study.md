@@ -1,0 +1,94 @@
+# Case study: Runway Ops
+
+*An airport runway operations dashboard, built as a portfolio project.*
+[Live site](https://runway-ops-nu.vercel.app/) · [Source](https://github.com/EmirhanSaral1903/Runway-Ops) · [Türkçe](case-study.tr.md)
+
+![Demo: search, dashboard, live traffic, performance calculator, capacity simulation and sharing](demo.gif)
+
+---
+
+## The problem
+
+At any airport, a few questions come up again and again:
+
+- **Which runway is in use, and why?**
+- **When will it change?**
+- **Can this aircraft take off or land here today?**
+- **How many movements can the runways handle before delays build up?**
+
+Most public tools answer one of these at a time: a METAR decoder, a flight tracker, a spreadsheet. Runway Ops answers all four for any of ~4,400 airports. It combines live weather, the forecast, live ADS-B traffic and two models (aircraft performance and runway capacity) in one page.
+
+The aim was not just to display data. It was to **turn raw aviation data into operational answers** and to show how they are worked out.
+
+## What I built
+
+| Module | Question it answers | Approach |
+| --- | --- | --- |
+| Wind & active runway | Which runway should be in use? | METAR → head/tail/crosswind per runway end, limit checks, parallel-runway grouping |
+| Runway forecast | When will it change? | TAF → hourly prevailing wind → same analysis, with tower-style hysteresis |
+| Live traffic | Which runway is *actually* in use? | ADS-B aircraft classified as arriving / departing / rolling against every runway |
+| Performance | Does this aircraft fit this runway? | Physics model (density, thrust, drag, friction, slope), calibrated per type |
+| Capacity | How many movements per hour, and what delay? | Discrete-event queue simulation with ICAO wake-turbulence separation |
+
+The modules feed each other:
+
+- Click an aircraft on the map, and the performance calculator opens for its type, set to landing or take-off on the runway it is using.
+- Live traffic gives the capacity simulation its demand.
+- Any scenario can be shared as a link.
+
+## Approach
+
+### 1. Start from the data, and check it
+
+The runway data comes from OurAirports (6,404 runways). Before using it, I compared the published runway headings with the threshold coordinates. About **2% were missing or more than 5° off**; Istanbul's runways were listed as 174° instead of 179°. Headings are therefore computed from the coordinates, and a test guards this. Lesson learned early: **public data has to be checked before it is trusted.**
+
+### 2. Model the domain, not just the UI
+
+Each model is a pure TypeScript module with unit tests, kept separate from React:
+
+- **Performance (`performance.ts`):** a first-principles take-off and landing model. On its own it isn't accurate, so for each aircraft type a factor scales it to that type's published field lengths. Conditions then move the result in the right direction and by plausible amounts: hot & high, tailwind, slope, wet or icy runways.
+- **Capacity (`capacity.ts`):** an event-driven simulation. Arrivals are spaced by wake category in nautical miles, converted to time at the approach ground speed. Departures are spaced by time. On a mixed-mode runway, a departure can only roll after the arrival has vacated and while the next arrival is at least 2 NM out. Results were checked against known orders of magnitude (≈ 43 arrivals/h on a single runway, ≈ 66 movements/h in mixed mode).
+- **Forecast (`taf.ts`):** simply re-running the runway choice for each forecast hour made the runway flip on every small wind shift. Real towers don't work that way. I added **hysteresis**: the runway in use is kept while its tailwind, crosswind and headwind deficit stay within set limits. With it, Denver's TAF gives two sensible changes instead of three.
+
+### 3. Validate against the real world
+
+- **Live traffic vs. the model:** at Istanbul, the arrivals and departures detected from ADS-B matched the wind-based recommendation.
+- **Stale positions:** the traffic panel showed an arrival at 1.9 NM while the map showed it much closer. The cause was position reports 37–57 s old. Each aircraft is now dead-reckoned to "now" before it is classified.
+
+### 4. Engineer it like a product
+
+- **Rendering:** Next.js 16 App Router with Cache Components. Popular airports are prerendered, and weather is cached on the server (`"use cache"`).
+- **Shared links without losing prerendering:** reading the query string with `useSearchParams` would have made the whole dashboard client-rendered. Instead it is read after hydration with `useSyncExternalStore`, and only the two affected panels are remounted.
+- **Testing:**
+  - 85 unit tests cover the domain logic.
+  - 9 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, and the phone layout.
+- **Quality gates:** every push runs lint, typecheck, unit tests, build, end-to-end tests and **Lighthouse CI**.
+- **Bilingual UI:** the Turkish dictionary is type-checked against the English one, so a missing translation is a compile error.
+
+## Hard parts and what I learned
+
+1. **Floating-point hydration mismatches.** SVG coordinates computed with `Math.cos` differed in the last bits between Node and the browser. Rounding to 0.01 px fixed it in the runway diagram and the charts.
+2. **A simulation that was wrong in a plausible way.** The first capacity estimates looked believable but were too low. Every flight was "ready" at time 0, so departures never found a gap. **A model that runs without errors can still be wrong**, so I now check against reference values early.
+3. **Unreliable upstream services.** The ADS-B providers sometimes time out from cloud servers, and my own ISP blocks one of them. The client therefore has a fallback provider, short failure caching and automatic retry; errors are returned, not thrown.
+4. **A surprising performance bottleneck.** Lighthouse reported a mobile LCP of 6.7 s on the airport page. The "largest contentful paint" turned out to be the **map's attribution text**, painted late after MapLibre loaded. Rendering the attribution with the page took LCP down to **0.8 s**, and the mobile performance score went from 49 to 72.
+
+## Results
+
+- **Coverage:** ~4,400 airports and 6,404 runways, with live data for every one.
+- **Lighthouse (desktop, Lighthouse CI):**
+  - home page: 100 / 100 / 100 / 100
+  - airport dashboard: about 85–90 performance; 100 accessibility, best practices and SEO
+- **Phone (throttled):**
+  - home page: 99 performance
+  - airport dashboard: about 72 performance; the remainder is WebGL map rendering on a throttled CPU
+- **Every push** is linted, type-checked, unit-tested, end-to-end tested, audited and deployed automatically.
+
+## What I would do next
+
+- **Weather history:** a 24-hour wind history and wind rose, plus how runway use changed over the day.
+- **Runway closures:** a "what if this runway is closed?" scenario in the capacity model.
+- **Map performance on phones:** load the WebGL map only when it is needed (for example, a static preview until the user interacts with it).
+
+---
+
+*Educational project. Not for operational, navigational or flight-planning use.*
