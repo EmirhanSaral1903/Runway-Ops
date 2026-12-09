@@ -28,7 +28,18 @@ import { ForecastPanel } from "./ForecastPanel";
 import type { MapTraffic } from "./AirportMap";
 
 // MapLibre touches `window`, so only load it in the browser.
-const AirportMap = dynamic(() => import("./AirportMap").then((m) => m.AirportMap), {
+/**
+ * MapLibre is the heaviest part of the page (~1 MB of JS plus WebGL setup), so
+ * it is loaded once the browser is idle, after the panels are interactive.
+ */
+function whenIdle(): Promise<void> {
+  return new Promise((resolve) => {
+    if ("requestIdleCallback" in window) requestIdleCallback(() => resolve(), { timeout: 2000 });
+    else setTimeout(resolve, 200);
+  });
+}
+
+const AirportMap = dynamic(() => whenIdle().then(() => import("./AirportMap")).then((m) => m.AirportMap), {
   ssr: false,
   loading: () => <div className="h-full min-h-[360px] w-full animate-pulse bg-slate-900" />,
 });
@@ -246,7 +257,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-      <Link href="/" className="text-sm text-slate-500 transition hover:text-sky-400">
+      <Link href="/" className="text-sm text-slate-400 transition hover:text-sky-400">
         ← {t.airport.back}
       </Link>
 
@@ -254,31 +265,38 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         <div>
           <div className="flex items-baseline gap-3">
             <h1 className="font-mono text-4xl font-black text-white">{airport.icao}</h1>
-            {airport.iata && <span className="font-mono text-xl text-slate-500">{airport.iata}</span>}
+            {airport.iata && <span className="font-mono text-xl text-slate-400">{airport.iata}</span>}
           </div>
           <p className="mt-1 text-lg text-slate-300">{airport.name}</p>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-400">
             {[airport.city, airport.country].filter(Boolean).join(", ")} · {t.airport.type[airport.type]}
           </p>
         </div>
         <dl className="flex gap-6 text-sm">
           <div>
-            <dt className="text-xs text-slate-500">{t.airport.elevation}</dt>
+            <dt className="text-xs text-slate-400">{t.airport.elevation}</dt>
             <dd className="font-medium text-slate-200">{elevation}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">{t.airport.runways}</dt>
+            <dt className="text-xs text-slate-400">{t.airport.runways}</dt>
             <dd className="font-medium text-slate-200">{airport.runways.length}</dd>
           </div>
         </dl>
       </header>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <section className="overflow-hidden rounded-2xl border border-slate-800 lg:col-span-2">
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-800 lg:col-span-2">
           <h2 className="sr-only">{t.map.title}</h2>
-          <div className="h-[420px] lg:h-full">
+          <div className="h-[420px] lg:h-auto lg:min-h-[420px] lg:flex-1">
             <AirportMap airport={airport} activeEnds={activeIdents} traffic={mapTraffic} onAircraftSelect={mapSelect} />
           </div>
+          {/* Map attribution, rendered with the page rather than by MapLibre after it loads. */}
+          <p className="border-t border-slate-800 bg-slate-950 px-3 py-1 text-right text-[11px] text-slate-400">
+            <a href="https://maplibre.org/" className="hover:text-sky-300">MapLibre</a> ·{" "}
+            <a href="https://openfreemap.org/" className="hover:text-sky-300">© OpenFreeMap</a>{" "}
+            <a href="https://www.openmaptiles.org/" className="hover:text-sky-300">© OpenMapTiles</a> · Data{" "}
+            <a href="https://www.openstreetmap.org/copyright" className="hover:text-sky-300">© OpenStreetMap contributors</a>
+          </p>
         </section>
 
         <div className="flex flex-col gap-5">

@@ -5,6 +5,6 @@ export const STATUS_COLORS: Record<AircraftStatus["kind"], string> = {
   arrival: "#38bdf8",
   departure: "#f59e0b",
   rolling: "#34d399",
-  ground: "#64748b",
+  ground: "#94a3b8",
   airborne: "#cbd5e1",
 };

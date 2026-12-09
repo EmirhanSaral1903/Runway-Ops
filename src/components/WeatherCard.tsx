@@ -41,9 +41,9 @@ export function WeatherCard({ metar, state, onRefresh }: Props) {
         </div>
       </header>
 
-      {state === "loading" && !metar && <p className="text-sm text-slate-500">{t.weather.loading}</p>}
+      {state === "loading" && !metar && <p className="text-sm text-slate-400">{t.weather.loading}</p>}
       {state === "error" && <p className="text-sm text-rose-400">{t.weather.error}</p>}
-      {state === "ready" && !metar && <p className="text-sm text-slate-500">{t.weather.unavailable}</p>}
+      {state === "ready" && !metar && <p className="text-sm text-slate-400">{t.weather.unavailable}</p>}
 
       {metar && (
         <>
@@ -70,7 +70,7 @@ export function WeatherCard({ metar, state, onRefresh }: Props) {
             </Item>
           </dl>
           <div className="mt-4">
-            <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
+            <div className="mb-1 flex items-center justify-between text-xs text-slate-400">
               <span>{t.weather.raw}</span>
               <span>
                 {format(t.weather.observed, {
@@ -95,7 +95,7 @@ export function WeatherCard({ metar, state, onRefresh }: Props) {
 function Item({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "col-span-2" : ""}>
-      <dt className="text-xs text-slate-500">{label}</dt>
+      <dt className="text-xs text-slate-400">{label}</dt>
       <dd className="font-medium text-slate-200">{children}</dd>
     </div>
   );

@@ -184,7 +184,7 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{p.title}</h2>
-          <p className="mt-1 text-xs text-slate-500">{p.subtitle}</p>
+          <p className="mt-1 text-xs text-slate-400">{p.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
         <CopyLinkButton getUrl={link} />
@@ -230,7 +230,7 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
               onChange={(e) => setMassKg(Number(e.target.value))}
               className="w-full accent-sky-400"
             />
-            <div className="flex justify-between text-[11px] text-slate-500">
+            <div className="flex justify-between text-[11px] text-slate-400">
               <span>OEW {kg(ac.oew)}</span>
               <span>
                 {mode === "takeoff" ? "MTOW" : "MLW"} {kg(maxMass)}
@@ -264,7 +264,7 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
           <NumberField label={p.windDir} unit="°" value={value("windDir")} onChange={(v) => setField("windDir", v)} />
           <NumberField label={p.windSpeed} unit="kt" value={value("windSpeed")} onChange={(v) => setField("windSpeed", v)} />
 
-          <div className="col-span-2 flex items-center justify-between text-xs text-slate-500">
+          <div className="col-span-2 flex items-center justify-between text-xs text-slate-400">
             <span>{metar ? p.fromMetar : p.isaDefaults}</span>
             {Object.keys(overrides).length > 0 && (
               <button onClick={() => setOverrides({})} className="text-sky-400 hover:text-sky-300">
@@ -303,7 +303,7 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
           <div className="-mx-5 overflow-x-auto px-5">
             <table className="w-full min-w-[420px] text-sm">
               <thead>
-                <tr className="border-b border-slate-800 text-left text-xs text-slate-500">
+                <tr className="border-b border-slate-800 text-left text-xs text-slate-400">
                   <th className="py-2 pr-3 font-medium">{t.runways.end}</th>
                   <th className="py-2 pr-3 font-medium">{p.required}</th>
                   <th className="py-2 pr-3 font-medium">{p.available}</th>
@@ -335,7 +335,7 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
         </div>
       </div>
 
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+      <p className="mt-4 text-xs leading-relaxed text-slate-400">
         {format(p.disclaimer, { ref: `${ac.refTakeoffFieldLength.toLocaleString(locale)} m / ${ac.refLandingFieldLength.toLocaleString(locale)} m` })}
       </p>
     </section>
@@ -350,7 +350,7 @@ const INPUT =
 function Labeled({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
     <label className={`flex flex-col gap-1 ${wide ? "col-span-2" : ""}`}>
-      <span className="text-xs text-slate-500">{label}</span>
+      <span className="text-xs text-slate-400">{label}</span>
       {children}
     </label>
   );
@@ -377,7 +377,7 @@ function NumberField({
           onChange={(e) => onChange(e.target.value)}
           className={`${INPUT} pr-10`}
         />
-        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-slate-500">
+        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-slate-400">
           {unit}
         </span>
       </div>
@@ -388,7 +388,7 @@ function NumberField({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-slate-950/60 px-3 py-2">
-      <dt className="text-[11px] text-slate-500">{label}</dt>
+      <dt className="text-[11px] text-slate-400">{label}</dt>
       <dd className="font-mono font-semibold text-slate-100">{value}</dd>
     </div>
   );

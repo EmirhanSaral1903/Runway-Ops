@@ -43,3 +43,6 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+      - name: Lighthouse CI
+        run: npm run lighthouse

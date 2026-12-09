@@ -35,7 +35,7 @@ export function RunwayTable({ ranked, bestIdent, activeIdents, calm, hasWind }: 
     <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{t.runways.title}</h2>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-slate-400">
           {format(t.runways.limits, { xw: DEFAULT_LIMITS.maxCrosswindKt, tw: DEFAULT_LIMITS.maxTailwindKt })}
         </span>
       </header>
@@ -77,7 +77,7 @@ export function RunwayTable({ ranked, bestIdent, activeIdents, calm, hasWind }: 
       <div className="-mx-5 overflow-x-auto px-5">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
-            <tr className="border-b border-slate-800 text-left text-xs text-slate-500">
+            <tr className="border-b border-slate-800 text-left text-xs text-slate-400">
               <th className="py-2 pr-3 font-medium">{t.runways.end}</th>
               <th className="py-2 pr-3 font-medium">{t.runways.heading}</th>
               <th className="py-2 pr-3 font-medium">{t.runways.length}</th>
@@ -126,7 +126,7 @@ export function RunwayTable({ ranked, bestIdent, activeIdents, calm, hasWind }: 
                   <td className="py-2.5 pr-3 font-mono text-slate-300">{fmtHeading(r.end.headingTrue)}°</td>
                   <td className="py-2.5 pr-3 text-slate-300">
                     {r.lengthFt.toLocaleString(locale)} ft
-                    <span className="ml-1 text-xs text-slate-500">
+                    <span className="ml-1 text-xs text-slate-400">
                       ({Math.round(ftToM(r.lengthFt)).toLocaleString(locale)} m)
                     </span>
                   </td>

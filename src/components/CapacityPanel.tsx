@@ -140,7 +140,7 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{c.title}</h2>
-          <p className="mt-1 text-xs text-slate-500">{c.subtitle}</p>
+          <p className="mt-1 text-xs text-slate-400">{c.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
         <CopyLinkButton getUrl={link} />
@@ -181,7 +181,7 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
           <Slider label={c.departures} value={dep} unit={c.perHour} color={DEP_COLOR} onChange={setDepDemand} />
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-slate-500">{c.fleet}</span>
+            <span className="text-xs text-slate-400">{c.fleet}</span>
             <select value={preset} onChange={(e) => setPreset(e.target.value as FleetPreset)} className={INPUT}>
               {(Object.keys(FLEET_PRESETS) as FleetPreset[]).map((p) => (
                 <option key={p} value={p}>
@@ -189,7 +189,7 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
                 </option>
               ))}
             </select>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-400">
               {WAKE_CATS.filter((k) => mix[k] > 0)
                 .map((k) => `${c.wake[k]} ${Math.round(mix[k] * 100)}%`)
                 .join(" · ")}
@@ -198,7 +198,7 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
 
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
-              <span className="text-xs text-slate-500">{c.headwind}</span>
+              <span className="text-xs text-slate-400">{c.headwind}</span>
               <div className="relative">
                 <input
                   type="number"
@@ -206,11 +206,11 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
                   onChange={(e) => setWindOverride(e.target.value)}
                   className={`${INPUT} pr-9`}
                 />
-                <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-slate-500">kt</span>
+                <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-slate-400">kt</span>
               </div>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-xs text-slate-500">{c.radarMin}</span>
+              <span className="text-xs text-slate-400">{c.radarMin}</span>
               <select value={minRadarNm} onChange={(e) => setMinRadarNm(Number(e.target.value))} className={INPUT}>
                 <option value={3}>3 NM</option>
                 <option value={2.5}>2.5 NM</option>
@@ -219,13 +219,14 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
           </div>
 
           <div>
-            <div className="mb-1 text-xs text-slate-500">{c.runways}</div>
+            <div className="mb-1 text-xs text-slate-400">{c.runways}</div>
             <ul className="flex flex-col gap-2">
               {servers.map((srv, i) => (
                 <li key={srv.idents.join("/")} className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/60 px-3 py-2">
                   <span className="font-mono font-bold text-slate-100">{srv.idents.join(" / ")}</span>
                   <select
                     value={roles[i]}
+                    aria-label={`${c.runways}: ${srv.idents.join(" / ")}`}
                     onChange={(e) => setRoleOverride((o) => ({ ...o, [srv.idents.join("/")]: e.target.value as RunwayRole }))}
                     className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
                   >
@@ -238,7 +239,7 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
                 </li>
               ))}
             </ul>
-            {servers.some((srv) => srv.idents.length > 1) && <p className="mt-1.5 text-[11px] text-slate-500">{c.dependentNote}</p>}
+            {servers.some((srv) => srv.idents.length > 1) && <p className="mt-1.5 text-[11px] text-slate-400">{c.dependentNote}</p>}
           </div>
         </div>
 
@@ -305,7 +306,7 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, liveDemand = 
         </div>
       </div>
 
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">{c.disclaimer}</p>
+      <p className="mt-4 text-xs leading-relaxed text-slate-400">{c.disclaimer}</p>
     </section>
   );
 }
@@ -316,7 +317,7 @@ const INPUT =
 function Slider({ label, value, unit, color, onChange }: { label: string; value: number; unit: string; color: string; onChange: (v: number) => void }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="flex justify-between text-xs text-slate-500">
+      <span className="flex justify-between text-xs text-slate-400">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-2 w-2 rounded-full" style={{ background: color }} />
           {label}
@@ -331,7 +332,7 @@ function Slider({ label, value, unit, color, onChange }: { label: string; value:
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-slate-950/60 px-3 py-2">
-      <dt className="text-[11px] text-slate-500">{label}</dt>
+      <dt className="text-[11px] text-slate-400">{label}</dt>
       <dd className="font-mono font-semibold text-slate-100">{value}</dd>
     </div>
   );

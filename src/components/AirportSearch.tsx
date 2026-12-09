@@ -89,7 +89,7 @@ export function AirportSearch({ autoFocus = false, compact = false }: { autoFocu
         onFocus={() => results.length && setOpen(true)}
         onKeyDown={onKeyDown}
         placeholder={t.search.placeholder}
-        className={`w-full rounded-xl border border-slate-700 bg-slate-900/80 text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 ${
+        className={`w-full rounded-xl border border-slate-700 bg-slate-900/80 text-slate-100 placeholder:text-slate-400 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 ${
           compact ? "px-3 py-1.5 text-sm" : "px-5 py-4 text-lg"
         }`}
       />
@@ -103,7 +103,7 @@ export function AirportSearch({ autoFocus = false, compact = false }: { autoFocu
           className="absolute z-50 mt-2 max-h-96 w-full overflow-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-2xl shadow-black/50"
         >
           {results.length === 0 && !loading && (
-            <li className="px-4 py-3 text-sm text-slate-500">{t.search.noResults}</li>
+            <li className="px-4 py-3 text-sm text-slate-400">{t.search.noResults}</li>
           )}
           {results.map((a, i) => (
             <li
@@ -119,10 +119,10 @@ export function AirportSearch({ autoFocus = false, compact = false }: { autoFocu
               className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 ${i === active ? "bg-slate-800" : ""}`}
             >
               <span className="w-12 font-mono text-sm font-bold text-sky-400">{a.icao}</span>
-              <span className="w-9 font-mono text-xs text-slate-500">{a.iata ?? ""}</span>
+              <span className="w-9 font-mono text-xs text-slate-400">{a.iata ?? ""}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-slate-100">{a.name}</span>
-                <span className="block truncate text-xs text-slate-500">
+                <span className="block truncate text-xs text-slate-400">
                   {[a.city, a.country].filter(Boolean).join(", ")}
                 </span>
               </span>

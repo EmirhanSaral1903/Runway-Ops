@@ -26,7 +26,7 @@ export function HomeView({ featured, stats }: Props) {
         <div className="mx-auto mt-10 max-w-xl text-left">
           <AirportSearch autoFocus />
         </div>
-        <p className="mt-4 text-xs text-slate-500">
+        <p className="mt-4 text-xs text-slate-400">
           {format(t.home.stats, {
             airports: stats.airports.toLocaleString(locale),
             runways: stats.runways.toLocaleString(locale),
@@ -45,10 +45,10 @@ export function HomeView({ featured, stats }: Props) {
               >
                 <div className="flex items-baseline justify-between">
                   <span className="font-mono text-lg font-bold text-white group-hover:text-sky-300">{a.icao}</span>
-                  <span className="font-mono text-xs text-slate-500">{a.iata}</span>
+                  <span className="font-mono text-xs text-slate-400">{a.iata}</span>
                 </div>
                 <p className="mt-1 truncate text-sm text-slate-300">{a.city || a.name}</p>
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-slate-400">
                   {a.runways} {t.airport.runways.toLocaleLowerCase(locale)}
                 </p>
               </Link>

@@ -63,7 +63,7 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state, 
           </span>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{t.traffic.title}</h2>
           {snapshot && (
-            <span className="text-xs text-slate-500">· {format(t.traffic.nearby, { n: snapshot.aircraft.length })}</span>
+            <span className="text-xs text-slate-400">· {format(t.traffic.nearby, { n: snapshot.aircraft.length })}</span>
           )}
         </div>
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
@@ -76,13 +76,13 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state, 
         </ul>
       </header>
 
-      {state === "loading" && !snapshot && <p className="text-sm text-slate-500">{t.traffic.loading}</p>}
+      {state === "loading" && !snapshot && <p className="text-sm text-slate-400">{t.traffic.loading}</p>}
       {state === "error" && !snapshot && <p className="text-sm text-rose-400">{t.traffic.error}</p>}
 
       {snapshot && observation && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div>
-            <h3 className="mb-2 text-xs uppercase tracking-wider text-slate-500">{t.traffic.observed}</h3>
+            <h3 className="mb-2 text-xs uppercase tracking-wider text-slate-400">{t.traffic.observed}</h3>
             {observation.observed.length > 0 && (
               <ul className="mb-3 flex flex-wrap gap-2">
                 {observation.observed.map((o) => (
@@ -104,9 +104,9 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state, 
               {t.traffic.agreement[observation.agreement]}
             </p>
             {(observation.agreement === "mismatch" || observation.agreement === "partial") && (
-              <p className="mt-2 text-xs text-slate-500">{t.traffic.mismatchHint}</p>
+              <p className="mt-2 text-xs text-slate-400">{t.traffic.mismatchHint}</p>
             )}
-            <p className="mt-3 text-xs text-slate-600">
+            <p className="mt-3 text-xs text-slate-400">
               {format(t.traffic.source, {
                 source: snapshot.source === "opensky" ? "OpenSky Network" : "adsb.lol",
                 time:
@@ -122,11 +122,11 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state, 
 
           <div className="-mx-5 max-h-80 overflow-auto px-5 lg:mx-0 lg:px-0">
             {rows.length === 0 ? (
-              <p className="text-sm text-slate-500">{t.traffic.none}</p>
+              <p className="text-sm text-slate-400">{t.traffic.none}</p>
             ) : (
               <table className="w-full min-w-[480px] text-sm">
                 <thead className="sticky top-0 bg-slate-900">
-                  <tr className="border-b border-slate-800 text-left text-xs text-slate-500">
+                  <tr className="border-b border-slate-800 text-left text-xs text-slate-400">
                     <th className="py-2 pr-3 font-medium">{t.traffic.columns.callsign}</th>
                     <th className="py-2 pr-3 font-medium">{t.traffic.columns.type}</th>
                     <th className="py-2 pr-3 font-medium">{t.traffic.columns.altitude}</th>

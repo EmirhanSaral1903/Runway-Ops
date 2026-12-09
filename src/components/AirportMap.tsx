@@ -204,7 +204,11 @@ export function AirportMap({ airport, activeEnds, traffic, onAircraftSelect }: P
       style: STYLE_URL,
       bounds: bounds(airport),
       fitBoundsOptions: { padding: 20, maxZoom: 15 },
-      attributionControl: { compact: true },
+      // Attribution is shown below the map by the dashboard.
+      attributionControl: false,
+      // Rendering cost grows with the pixel count; above 2x the difference isn't visible.
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      fadeDuration: 0,
     });
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");

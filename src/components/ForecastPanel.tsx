@@ -78,12 +78,12 @@ export function ForecastPanel({ airport, activeIdents }: Props) {
     <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="forecast-panel">
       <header className="mb-4">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{f.title}</h2>
-        <p className="mt-1 text-xs text-slate-500">{f.subtitle}</p>
+        <p className="mt-1 text-xs text-slate-400">{f.subtitle}</p>
       </header>
 
-      {state === "loading" && <p className="text-sm text-slate-500">{f.loading}</p>}
+      {state === "loading" && <p className="text-sm text-slate-400">{f.loading}</p>}
       {state === "error" && <p className="text-sm text-rose-300">{f.error}</p>}
-      {state === "ready" && !data?.taf && <p className="text-sm text-slate-500">{f.unavailable}</p>}
+      {state === "ready" && !data?.taf && <p className="text-sm text-slate-400">{f.unavailable}</p>}
 
       {forecast && data?.taf && (
         <>
@@ -149,13 +149,13 @@ export function ForecastPanel({ airport, activeIdents }: Props) {
             </li>
           </ul>
 
-          <details className="mt-4 text-xs text-slate-500">
+          <details className="mt-4 text-xs text-slate-400">
             <summary className="cursor-pointer text-slate-400 hover:text-slate-200">
               {f.raw} · {format(f.issued, { time: dayTime(Date.parse(data.taf.issuedAt) / 1000) })}
             </summary>
             <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-950/80 p-3 font-mono text-slate-300">{data.taf.raw}</pre>
           </details>
-          <p className="mt-3 text-xs leading-relaxed text-slate-500">{f.method}</p>
+          <p className="mt-3 text-xs leading-relaxed text-slate-400">{f.method}</p>
         </>
       )}
     </section>
@@ -212,7 +212,7 @@ function HourCell({
 /** Arrow pointing where the wind blows to (meteorological direction + 180°). */
 function WindArrow({ wind }: { wind: Wind | null }) {
   if (!wind || wind.dir === null || wind.speedKt < 1) {
-    return <span className="flex h-5 items-center text-xs text-slate-500">{wind && wind.dir === null && wind.speedKt >= 1 ? "↻" : "·"}</span>;
+    return <span className="flex h-5 items-center text-xs text-slate-400">{wind && wind.dir === null && wind.speedKt >= 1 ? "↻" : "·"}</span>;
   }
   return (
     <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden>
