@@ -41,7 +41,8 @@ export function WeatherCard({ metar, state, onRefresh }: Props) {
         </div>
       </header>
 
-      {state === "loading" && !metar && <p className="text-sm text-slate-400">{t.weather.loading}</p>}
+      {/* Keep roughly the loaded card's height so the panels below don't jump when the METAR arrives. */}
+      {state === "loading" && !metar && <p className="min-h-[236px] text-sm text-slate-400">{t.weather.loading}</p>}
       {state === "error" && <p className="text-sm text-rose-400">{t.weather.error}</p>}
       {state === "ready" && !metar && <p className="text-sm text-slate-400">{t.weather.unavailable}</p>}
 
