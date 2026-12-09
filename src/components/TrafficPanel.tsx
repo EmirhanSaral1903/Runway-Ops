@@ -50,7 +50,7 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state, 
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="traffic-panel">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="relative flex h-2.5 w-2.5">
