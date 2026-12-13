@@ -1,7 +1,7 @@
 # Runway Ops
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
-![Unit tests](https://img.shields.io/badge/unit%20tests-112-brightgreen)
+![Unit tests](https://img.shields.io/badge/unit%20tests-123-brightgreen)
 ![E2E tests](https://img.shields.io/badge/e2e%20tests-Playwright-2EAD33)
 ![Lighthouse accessibility](https://img.shields.io/badge/Lighthouse%20a11y-100-brightgreen)
 
@@ -24,6 +24,7 @@ The modules are connected:
 - The capacity simulation can take its demand from the live traffic.
 - Performance and capacity scenarios can be shared as links, and every page has its own social preview image.
 - Any two airports can be compared side by side.
+- Everything is also available as a free [JSON API](https://runway-ops-nu.vercel.app/developers).
 
 > ⚠️ Educational project. Not for operational, navigational or flight-planning use.
 
@@ -109,6 +110,10 @@ The raw TAF is one click away. In the example below, Denver is expected to turn 
 **Runway capacity by hour** runs each forecast hour's runways and headwind through the capacity simulation (short-haul fleet, balanced arrivals and departures, 3 NM radar minimum). An hour with a runway change loses 15 minutes while traffic turns around, and an hour with no runway within limits has no capacity. The summary names the lowest hour. In the Denver example below, the dip at 04Z is the change to 16R, and capacity falls from 18Z, when the forecast wind leaves fewer runways usable.
 
 ![Runway capacity by hour at Denver: about 170 movements an hour, a dip at the runway change and a drop from 18Z](docs/screenshots/guide-4d-capacity-forecast.png)
+
+**Delay outlook if current demand continued** takes the demand measured from live traffic and runs it through each forecast hour's runways in the queue simulation. Each hour shows the average delay: green under 4 minutes, amber under 10, red above. A runway-change hour has to fit the same traffic into 45 minutes, and an hour with no runway within limits is marked as such. Real demand changes through the day, so this shows where the *runways*, not the schedule, would cause delays. In the example below, Hong Kong at about 48 arrivals an hour would see around 7 minutes of average delay all day.
+
+![Delay outlook at Hong Kong: about 7 minutes of average delay every hour at 48 arrivals an hour](docs/screenshots/guide-4e-delay-outlook.png)
 
 **Last 24 hours** looks back instead. Every METAR from the past day goes through the same analysis and tower-style rules:
 
@@ -210,9 +215,9 @@ When a page is shared on social media or in a chat app, a preview card is shown:
 
 ![Social preview card for Istanbul Airport: ICAO and IATA codes, name, runway count, longest runway, elevation and a runway sketch](docs/screenshots/social-preview-ltfm.png)
 
-### 10. Switch language, or use it on a phone
+### 10. Switch language and units, or use it on a phone
 
-The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. The layout adapts to phones. The map starts as a light preview (runways, approach lines and live aircraft drawn as SVG). On a phone the **Interactive map** button loads the full map; on a larger screen it loads by itself as soon as you move the mouse, scroll or press a key. This keeps about 1 MB of map code and WebGL work off the page until someone is there to use it.
+The **EN / TR** switch in the header changes the whole interface. The choice is stored in a cookie; the first visit follows the browser language. Next to it, the **units** menu switches lengths between metres and feet and speeds between knots and km/h (runway lengths, elevation, distances, wind and aircraft speeds). Altitudes and cloud bases stay in feet, as everywhere in aviation, and the calculator inputs stay in knots. The layout adapts to phones. The map starts as a light preview (runways, approach lines and live aircraft drawn as SVG). On a phone the **Interactive map** button loads the full map; on a larger screen it loads by itself as soon as you move the mouse, scroll or press a key. This keeps about 1 MB of map code and WebGL work off the page until someone is there to use it.
 
 <table>
   <tr>
@@ -234,6 +239,12 @@ The better value is highlighted, **Swap** flips the columns, and the URL (`?a=LT
 Below the table, **Capacity over the next 24 hours** puts both airports' TAF-based hourly capacity on one chart, so you can see which one has a runway change or a wind problem coming and when.
 
 ![Istanbul and Heathrow compared: runways, wind, runway in use and capacity](docs/screenshots/guide-8-compare.png)
+
+### 12. Use the public API
+
+[`/developers`](https://runway-ops-nu.vercel.app/developers) documents a free JSON API: `GET /api/v1/runway/{icao}` returns the airport and its runways, the latest METAR, the runway the wind favours with head-, cross- and tailwind for every end, capacity in the current wind, and the TAF runway forecast with hourly capacity. No key is needed, CORS is open, and responses are cached for about 5 minutes. For example: [`/api/v1/runway/LTFM`](https://runway-ops-nu.vercel.app/api/v1/runway/LTFM).
+
+![The API documentation page: endpoint, fields, an example response and a JavaScript snippet](docs/screenshots/guide-9-api.png)
 
 ---
 
@@ -270,16 +281,18 @@ Below the table, **Capacity over the next 24 hours** puts both airports' TAF-bas
   - three charts: queue over time, delay vs. demand, runway timeline
   - runway closure scenario with its impact on capacity and delay
   - hourly capacity forecast from the TAF
+  - delay outlook: today's demand through each forecast hour's runways
 - **Airport comparison:** two airports side by side, with runways, current runway use and capacity.
 - **Linked modules:**
   - aircraft on the map or in the traffic table → performance calculator for that type and runway
   - live ADS-B demand → capacity simulation
 - **Shareable scenarios:** a *Copy link* button stores the performance or capacity inputs in the URL.
 - **Social preview images:** generated per airport (runway sketch and facts) and for the home page.
-- **English / Turkish** throughout.
+- **Public JSON API** (`/api/v1/runway/{icao}`) with a documentation page.
+- **English / Turkish** throughout, with metres or feet and knots or km/h.
 - **Tested & automated:**
-  - 112 unit tests (Vitest) for the domain logic
-  - 16 end-to-end tests (Playwright) with mocked weather and traffic
+  - 123 unit tests (Vitest) for the domain logic
+  - 19 end-to-end tests (Playwright) with mocked weather and traffic
   - Lighthouse CI on every push
   - GitHub Actions runs lint → typecheck → unit tests → build → end-to-end tests → Lighthouse; deployed on Vercel
 
@@ -500,6 +513,20 @@ The four modules were built separately. This step makes them work as one system.
 - **Comparison over 24 hours** (`alignForecasts` in `src/lib/compare.ts`): each airport's TAF goes through the runway forecast and the hourly capacity model, and the two series are lined up on the hours both TAFs cover.
 - **Tests:** 3 more unit tests (aligning forecasts) and 1 more end-to-end test (the comparison chart with mocked TAFs).
 
+### Step 16 — Delay outlook, phone scores, a public API & units
+
+- **Delay outlook** (`delayOutlook` in `src/lib/capacityForecast.ts`): the live demand (arrivals from aircraft that could land in the next 10 minutes, departures seen over the last 10) goes through `averageDelay` with each forecast hour's runways and headwind. Hours with the same runways and headwind share one simulation, so a full TAF costs 3–5 ms. Until 10 minutes of departures have been watched, departures are taken as equal to arrivals, and the panel says so.
+- **Phone Lighthouse, measured again:** the airport page now scores 95–100 with Lighthouse's default mobile settings (simulated slow 4G, 4× CPU slowdown). With the stricter devtools throttling it scores 83–93, against 70–83 before (accessibility, best practices and SEO stay at 100). On phones the comparison page had a layout shift of up to 0.14. Its table columns changed width as values arrived and its loading lines disappeared, so the columns are now fixed and the loading space is reserved.
+- **Public API** (`src/lib/report.ts`, `src/app/api/v1/runway/[icao]/route.ts`, `/developers`):
+  - The report is built by a pure function from the same modules as the dashboard, so it is unit-tested without a server.
+  - The METAR and TAF are fetched together. If either fails, the report still comes back, with the failure listed in `unavailable`.
+  - Responses carry open CORS and `s-maxage=300` headers.
+  - The version is in the path, so fields can be added without breaking callers.
+- **Units** (`src/lib/units.ts`, `UnitsSwitcher`): a cookie-backed preference in the same context as the language. All calculations stay in feet and knots; only the display changes.
+- **Tests:** 11 more unit tests (delay outlook, report, units) and 3 more end-to-end tests (delay outlook, API docs and errors, units switch with reload).
+
+> **Finding:** at first, reading the units cookie after hydration always stored a new object, so every panel rendered once more while the page was still hydrating. For a moment, end-to-end tests then saw two copies of the shared panels, and their strict selectors failed. The provider now keeps the previous object when nothing changed. The suite passed 3 full runs in a row afterwards.
+
 ---
 
 ## How it works
@@ -631,18 +658,22 @@ src/lib/
   compare.ts                side-by-side airport summary (runway use and capacity in the current wind)
   geo.ts                    local planar projection for runway geometry
   scenario.ts               shareable scenario links (query string ↔ panel inputs)
+  report.ts                 the public API's JSON report (same modules as the dashboard)
+  units.ts                  display units (m/ft, kt/km/h) and their formatting
   og/card.tsx               shared parts of the social preview images
 src/components/             dashboard, map, diagram, traffic, runway table, performance & capacity panels, SVG charts
 src/app/
   page.tsx                  home (search + featured airports, static)
   airport/[icao]/page.tsx   dashboard (12 popular airports prerendered, others on demand)
   compare/page.tsx          airport comparison (?a=LTFM&b=EGLL)
+  developers/page.tsx       public API documentation
   opengraph-image.tsx       social preview images (home and airport/[icao])
   api/airports              search endpoint
   api/metar/[icao]          cached METAR proxy
   api/taf/[icao]            cached TAF proxy
   api/metar/[icao]/history  cached 24-hour METAR history
   api/traffic/[icao]        cached ADS-B proxy
+  api/v1/runway/[icao]      public JSON API (CORS open, cached 5 min)
 src/i18n/                   typed EN/TR dictionaries + client provider
 ```
 
@@ -685,6 +716,10 @@ npm run dev          # http://localhost:3000
 - [x] Hourly capacity forecast from the TAF
 - [x] Go-around detection from ADS-B
 - [x] Airport comparison
+- [x] Delay outlook from live demand and the TAF
+- [x] Public JSON API
+- [x] Metres / feet and knots / km/h
+- [ ] Runway closures from real NOTAMs
 - [ ] Track how often the recommended runway matches the runway actually used
 
 ## Data sources
@@ -711,6 +746,8 @@ npm run dev          # http://localhost:3000
 4. **Kalkış ve iniş performansı:** Seçilen uçak tipi, ağırlık, pist durumu ve hava koşullarında gereken ve mevcut mesafeyi karşılaştırır. V-hızlarını, yoğunluk irtifasını ve azami kalkış ağırlığını verir.
 5. **Kapasite ve gecikme simülasyonu:** ICAO iz türbülansı ayrımlarıyla çalışan olay tabanlı bir kuyruk modelidir. Kullanılan pistlerin saatte kaç hareket kaldırabildiğini ve talep arttıkça gecikmenin nasıl büyüdüğünü gösterir. Grafikler: bekleyen uçaklar, talebe göre gecikme eğrisi ve pist zaman çizelgesi. TAF'tan saat saat kapasite tahmini de çıkarır.
 6. **Havalimanı karşılaştırma:** İki havalimanının pistlerini, rüzgara göre kullanılan pistini ve bu rüzgardaki kapasitesini yan yana gösterir.
+7. **Gecikme görünümü:** Canlı trafikten ölçülen talebi her tahmin saatinin pistleriyle kuyruk simülasyonundan geçirir ve saat saat ortalama gecikmeyi gösterir.
+8. **Herkese açık API:** `/api/v1/runway/{icao}` adresinden aynı bilgileri JSON olarak verir; anahtar gerekmez ([dokümantasyon](https://runway-ops-nu.vercel.app/developers)).
 
 **Siteyi kullanma:**
 
@@ -721,7 +758,7 @@ npm run dev          # http://localhost:3000
 5. Performans panelinde uçak tipini, ağırlığı, pisti ve pist durumunu seçip sonucu görün. Hava girdileri METAR'dan otomatik dolar; "ya şöyle olsaydı" senaryoları için değiştirebilirsiniz.
 6. Haritada veya trafik tablosunda bir uçağın **Performans →** düğmesine basın; hesaplayıcı o uçağın tipi ve kullandığı pistle açılır. Kapasite panelinde **Canlı talebi kullan** ile simülasyonu o anki trafikle çalıştırın. Talebi, filo karışımını ve pist rollerini (karışık / yalnız iniş / yalnız kalkış) değiştirip gecikmenin nasıl değiştiğini izleyin. **Pist kapat** bölümünde bir piste tıklayarak bakım senaryosunu deneyin; panel kapasite ve gecikmedeki değişimi gösterir.
 7. Performans veya kapasite panelindeki **Bağlantıyı kopyala** düğmesiyle senaryoyu paylaşın. Bağlantıyı açan kişi aynı değerleri ve aynı sonucu görür. Sayfalar sosyal medyada paylaşıldığında havalimanının pist çizimiyle bir önizleme kartı görünür.
-8. Sağ üstteki **EN / TR** düğmesiyle dili değiştirin.
+8. Sağ üstteki **EN / TR** düğmesiyle dili, yanındaki menüyle birimleri (m / ft, kt / km/sa) değiştirin.
 9. Panelin üstündeki **⇄ Karşılaştır** ile iki havalimanını yan yana karşılaştırın (ör. `/compare?a=LTFM&b=EGLL`). Tablonun altındaki grafik, iki havalimanının önümüzdeki 24 saatteki kapasitesini TAF'a göre gösterir.
 
 **Geliştirme sırası:**
@@ -741,6 +778,7 @@ npm run dev          # http://localhost:3000
 13. Rüzgar geçmişi, pist kapatma senaryosu ve telefonda hafif harita
 14. Saatlik kapasite tahmini, pas geçme tespiti ve havalimanı karşılaştırma
 15. Masaüstünde haritanın ilk etkileşimde yüklenmesi (Lighthouse ~63 → 98–99) ve karşılaştırmaya 24 saatlik kapasite grafiği
+16. Gecikme görünümü, telefon Lighthouse ölçümü, herkese açık API ve birim seçimi
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 

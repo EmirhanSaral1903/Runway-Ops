@@ -30,6 +30,8 @@ The aim was not just to display data. It was to **turn raw aviation data into op
 | Performance | Does this aircraft fit this runway? | Physics model (density, thrust, drag, friction, slope), calibrated per type |
 | Capacity | How many movements per hour, and what delay? | Discrete-event queue simulation with ICAO wake-turbulence separation; hour by hour from the TAF |
 | Comparison | How do two airports compare right now? | The same runway choice and capacity model, side by side |
+| Delay outlook | Where will the runways cause delays? | Live demand through each forecast hour's runways in the queue simulation |
+| Public API | Can other tools use this? | `/api/v1/runway/{icao}`: the same analysis as JSON |
 
 The modules feed each other:
 
@@ -61,8 +63,8 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 - **Rendering:** Next.js 16 App Router with Cache Components. Popular airports are prerendered, and weather is cached on the server (`"use cache"`).
 - **Shared links without losing prerendering:** reading the query string with `useSearchParams` would have made the whole dashboard client-rendered. Instead it is read after hydration with `useSyncExternalStore`, and only the two affected panels are remounted.
 - **Testing:**
-  - 112 unit tests cover the domain logic.
-  - 16 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison and the phone layout.
+  - 123 unit tests cover the domain logic.
+  - 19 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison and the phone layout.
 - **Quality gates:** every push runs lint, typecheck, unit tests, build, end-to-end tests and **Lighthouse CI**.
 - **Bilingual UI:** the Turkish dictionary is type-checked against the English one, so a missing translation is a compile error.
 
@@ -82,7 +84,7 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
   - airport dashboard: 98–99 performance locally (Lighthouse CI on GitHub: 100 (representative run; layout shift 0.005)); 100 accessibility, best practices and SEO. The map now starts as a light preview and loads MapLibre on the first mouse move, scroll or key press.
 - **Phone (throttled):**
   - home page: 99 performance
-  - airport dashboard: about 72 performance; the remainder is WebGL map rendering on a throttled CPU
+  - airport dashboard: 95–100 with Lighthouse's default mobile settings, 83–93 with the stricter devtools throttling
 - **Every push** is linted, type-checked, unit-tested, end-to-end tested, audited and deployed automatically.
 
 ## What I would do next
@@ -95,6 +97,8 @@ Since the first version of this case study, several of these have shipped:
 - an hour-by-hour capacity forecast from the TAF
 - go-around detection from ADS-B
 - a side-by-side airport comparison, with a 24-hour capacity outlook
+- a delay outlook from live demand
+- a public JSON API and a choice of units
 
 Still to do:
 

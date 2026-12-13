@@ -30,6 +30,8 @@ Amaç yalnızca veri göstermek değildi. **Ham havacılık verisini operasyonel
 | Performans | Bu uçak bu piste sığar mı? | Fizik modeli (yoğunluk, itki, sürükleme, sürtünme, eğim), tip başına kalibre edilir |
 | Kapasite | Saatte kaç hareket, ne kadar gecikme? | ICAO iz türbülansı ayrımlı olay tabanlı kuyruk simülasyonu; TAF'tan saat saat |
 | Karşılaştırma | İki havalimanı şu an nasıl karşılaştırılır? | Aynı pist seçimi ve kapasite modeli, yan yana |
+| Gecikme görünümü | Pistler nerede gecikmeye yol açacak? | Canlı talep, her tahmin saatinin pistleriyle kuyruk simülasyonundan geçirilir |
+| Herkese açık API | Başka araçlar bunu kullanabilir mi? | `/api/v1/runway/{icao}`: aynı analiz JSON olarak |
 
 Modüller birbirini besler:
 
@@ -61,8 +63,8 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 - **Sayfa üretimi:** Next.js 16 App Router ve Cache Components. Popüler havalimanları önceden üretilir; hava durumu sunucuda önbelleğe alınır (`"use cache"`).
 - **Önceden üretimi bozmadan paylaşım bağlantısı:** sorgu metnini `useSearchParams` ile okumak tüm paneli tarayıcıda üretilmeye zorlardı. Bunun yerine sayfa açıldıktan sonra `useSyncExternalStore` ile okunuyor ve yalnızca ilgili iki panel yeniden kuruluyor.
 - **Testler:**
-  - 112 birim testi alan mantığını kapsar.
-  - 16 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma ve telefon düzenini kapsar.
+  - 123 birim testi alan mantığını kapsar.
+  - 19 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma ve telefon düzenini kapsar.
 - **Kalite kontrolleri:** her gönderimde lint, tip kontrolü, birim testleri, derleme, uçtan uca testler ve **Lighthouse CI** çalışır.
 - **İki dilli arayüz:** Türkçe sözlük İngilizce sözlüğe göre tip denetiminden geçer; eksik çeviri derleme hatası verir.
 
@@ -82,7 +84,7 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
   - havalimanı paneli: yerelde performans 98–99 (GitHub'daki Lighthouse CI: 100 (representative run; layout shift 0.005)); erişilebilirlik, iyi uygulamalar ve SEO 100. Harita artık hafif bir önizlemeyle başlıyor ve MapLibre ilk fare hareketi, kaydırma ya da tuş basışında yükleniyor.
 - **Telefon (kısıtlı CPU):**
   - ana sayfa: performans 99
-  - havalimanı paneli: performans yaklaşık 72; kalan yük, kısıtlı CPU'da WebGL harita çizimi
+  - havalimanı paneli: Lighthouse'un varsayılan mobil ayarlarıyla 95–100, daha sıkı devtools kısıtlamasıyla 83–93
 - **Her gönderim** otomatik olarak lint, tip kontrolü, birim testleri, uçtan uca testler ve denetimden geçip yayına alınır.
 
 ## Sırada ne var
@@ -95,6 +97,8 @@ Bu vaka çalışmasının ilk sürümünden bu yana şunlar eklendi:
 - TAF'tan saat saat kapasite tahmini
 - ADS-B'den pas geçme tespiti
 - iki havalimanını yan yana karşılaştırma ve 24 saatlik kapasite görünümü
+- canlı talepten gecikme görünümü
+- herkese açık JSON API ve birim seçimi
 
 Sırada:
 
