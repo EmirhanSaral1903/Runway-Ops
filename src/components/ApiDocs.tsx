@@ -32,8 +32,11 @@ const JS = `const res = await fetch("https://runway-ops-nu.vercel.app/api/v1/run
 const report = await res.json();
 console.log(report.runwayInUse?.recommended, report.capacity?.movementsPerHour);`;
 
+const IFRAME = `<iframe src="https://runway-ops-nu.vercel.app/embed/LTFM?lang=en&theme=dark"
+        width="320" height="200" style="border:0" title="LTFM runway in use"></iframe>`;
+
 export function ApiDocs() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const a = t.api;
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
@@ -57,6 +60,11 @@ export function ApiDocs() {
             {a.tryIt} /api/v1/runway/LTFM →
           </a>
         </p>
+        <p className="mt-1 text-sm">
+          <a href="/api/v1/openapi.json" className="text-sky-300 underline-offset-2 hover:underline">
+            {a.openapi} /api/v1/openapi.json →
+          </a>
+        </p>
       </section>
 
       <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
@@ -76,6 +84,27 @@ export function ApiDocs() {
         <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-950/80 p-3 font-mono text-xs leading-relaxed text-slate-300">{EXAMPLE}</pre>
         <h3 className="mt-4 text-xs uppercase tracking-wider text-slate-400">{a.jsTitle}</h3>
         <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-950/80 p-3 font-mono text-xs leading-relaxed text-slate-300">{JS}</pre>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5" data-testid="embed-docs">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{a.embed.title}</h2>
+        <p className="mt-2 text-sm text-slate-300">{a.embed.intro}</p>
+        <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-950/80 p-3 font-mono text-xs leading-relaxed text-slate-300">{IFRAME}</pre>
+        <p className="mt-2 text-sm text-slate-300">{a.embed.params}</p>
+        <h3 className="mt-4 text-xs uppercase tracking-wider text-slate-400">{a.embed.preview}</h3>
+        <div className="mt-2 flex flex-wrap gap-4">
+          {(["dark", "light"] as const).map((theme) => (
+            <iframe
+              key={theme}
+              src={`/embed/LTFM?lang=${locale}&theme=${theme}`}
+              width={320}
+              height={200}
+              loading="lazy"
+              title={`LTFM · ${a.embed.title} (${theme})`}
+              className="max-w-full rounded-xl border-0"
+            />
+          ))}
+        </div>
       </section>
 
       <section className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">

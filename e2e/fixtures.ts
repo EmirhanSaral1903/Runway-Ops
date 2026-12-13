@@ -104,6 +104,29 @@ export async function mockSteadyTaf(page: Page) {
   });
 }
 
+/** Mock a TAF with the METAR's wind (240/12) until `changeAt` (Unix s), then 060/15. */
+export async function mockChangingTaf(page: Page, changeAt: number) {
+  const from = changeAt - 3 * 3600;
+  await page.route("**/api/taf/*", (route) => {
+    const icao = route.request().url().split("/").pop()!.toUpperCase();
+    return route.fulfill({
+      json: {
+        taf: {
+          icao,
+          raw: `TAF ${icao} 24012KT CAVOK`,
+          issuedAt: new Date(from * 1000).toISOString(),
+          validFrom: from,
+          validTo: from + 30 * 3600,
+          groups: [
+            { change: "BASE", from, to: changeAt, becomingEnd: null, probability: null, windDir: 240, windSpeedKt: 12, windGustKt: null },
+            { change: "FM", from: changeAt, to: from + 30 * 3600, becomingEnd: null, probability: null, windDir: 60, windSpeedKt: 15, windGustKt: null },
+          ],
+        },
+      },
+    });
+  });
+}
+
 /**
  * Open an airport page and wait until it is hydrated: the wind history is
  * fetched on the client, so once it shows, inputs keep what the test sets.

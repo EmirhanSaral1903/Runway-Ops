@@ -6,6 +6,7 @@ import { runwayForecast, type HourForecast, type Taf, type Wind } from "@/lib/ta
 import type { Airport } from "@/lib/types";
 import { capacityForecast, delayOutlook, RUNWAY_CHANGE_LOSS_MIN, type DelayLevel, type HourDelay } from "@/lib/capacityForecast";
 import { LineChart } from "./LineChart";
+import { RunwayAlerts } from "./RunwayAlerts";
 
 interface Props {
   airport: Airport;
@@ -118,6 +119,7 @@ export function ForecastPanel({ airport, activeIdents, demand = null }: Props) {
       <header className="mb-4">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{f.title}</h2>
         <p className="mt-1 text-xs text-slate-400">{f.subtitle}</p>
+        <RunwayAlerts icao={airport.icao} changes={forecast?.changes ?? null} current={activeIdents[0] ?? null} />
       </header>
 
       {state === "loading" && <p className="text-sm text-slate-400">{f.loading}</p>}

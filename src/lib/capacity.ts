@@ -49,7 +49,7 @@ const DEPARTURE_PATIENCE_S = 300;
 export const DEPENDENT_SPACING_M = 760;
 
 /** ICAO wake-turbulence separation on approach, NM (leader → follower). */
-function arrivalWakeNm(leader: WakeCat, follower: WakeCat): number {
+export function arrivalWakeNm(leader: WakeCat, follower: WakeCat): number {
   if (leader === "J") return follower === "J" ? 0 : follower === "H" ? 6 : follower === "M" ? 7 : 8;
   if (leader === "H") return follower === "L" ? 6 : follower === "M" ? 5 : 4;
   if (leader === "M" && follower === "L") return 5;

@@ -19,6 +19,8 @@ import { RunwayDiagram } from "./RunwayDiagram";
 import { RunwayTable } from "./RunwayTable";
 import { WeatherCard } from "./WeatherCard";
 import { TrafficPanel } from "./TrafficPanel";
+import { ArrivalSequence } from "./ArrivalSequence";
+import { arrivalSequence } from "@/lib/sequence";
 import { PerformancePanel, type PerformanceRequest } from "./PerformancePanel";
 import { matchAircraftType } from "@/lib/aircraft";
 import { parseScenario } from "@/lib/scenario";
@@ -56,6 +58,9 @@ const DEPARTURE_LOG_MS = 30 * 60 * 1000;
 const TRACK_MS = 10 * 60 * 1000;
 /** How long detected go-arounds stay listed. */
 const GO_AROUND_LOG_MS = 60 * 60 * 1000;
+
+/** How far ahead the arrival sequence looks, minutes. */
+const SEQUENCE_WINDOW_MIN = 15;
 
 interface TrafficData {
   snapshot: TrafficSnapshot;
@@ -285,6 +290,12 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
     };
   }, [traffic.snapshot, traffic.receivedAt, traffic.departures, traffic.since, statuses, airport]);
 
+  // Inbound aircraft in estimated landing order.
+  const sequence = useMemo(
+    () => (traffic.snapshot ? arrivalSequence(traffic.snapshot.aircraft.map(currentPosition), statuses, airport, SEQUENCE_WINDOW_MIN) : null),
+    [traffic.snapshot, statuses, airport],
+  );
+
   // Clicking an aircraft opens the performance calculator for it.
   const [perf, setPerf] = useState<{ key: number; request: PerformanceRequest } | null>(null);
   const aircraftById = useMemo(
@@ -413,6 +424,10 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
             goArounds={traffic.goArounds}
             since={traffic.since}
           />
+        </div>
+
+        <div className="lg:col-span-3">
+          <ArrivalSequence sequence={sequence} windowMin={SEQUENCE_WINDOW_MIN} />
         </div>
 
         <div className="lg:col-span-3">

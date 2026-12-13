@@ -1,4 +1,4 @@
-import { LTFJ_ARRIVAL, captureClipboard, expect, mockApis, mockSteadyTaf, openAirport, test } from "./fixtures";
+import { LTFJ_ARRIVAL, captureClipboard, expect, mockApis, mockChangingTaf, mockSteadyTaf, openAirport, test } from "./fixtures";
 
 test("search finds an airport and opens its dashboard", async ({ mocked: page }) => {
   await page.goto("/");
@@ -71,7 +71,7 @@ test("an aircraft on final opens the landing calculator for its type", async ({ 
   await mockApis(page, [LTFJ_ARRIVAL]);
   await openAirport(page, "/airport/LTFJ");
 
-  const row = page.getByRole("row", { name: /PGT123/ });
+  const row = page.getByTestId("traffic-panel").getByRole("row", { name: /PGT123/ });
   await expect(row).toContainText("24L");
   await row.getByRole("button", { name: /Performance/ }).click();
 
@@ -151,6 +151,63 @@ test("compare page charts both airports' capacity from their TAFs", async ({ moc
   await expect(outlook.locator("svg polyline[stroke='#f97316']")).toHaveCount(1);
 });
 
+test("the arrival sequence flags a follower too close behind a heavy", async ({ page }) => {
+  // A 777 on a 4 NM final and an A321 only 1.5 NM behind it on the same final.
+  const heavy = { ...LTFJ_ARRIVAL, id: "4bb1c3", callsign: "THY7", type: "B77W" };
+  const follower = { ...LTFJ_ARRIVAL, lat: LTFJ_ARRIVAL.lat + 0.01096, lon: LTFJ_ARRIVAL.lon + 0.02975, altitudeFt: 2000 };
+  await mockApis(page, [follower, heavy]);
+  await openAirport(page, "/airport/LTFJ");
+
+  const seq = page.getByTestId("arrival-sequence");
+  await expect(seq).toContainText("2 inbound in the next 15 min");
+  const rows = seq.getByRole("row");
+  await expect(rows.nth(1)).toContainText("THY7");
+  await expect(rows.nth(1)).toContainText("final 24L");
+  await expect(rows.nth(2)).toContainText("PGT123");
+  await expect(seq).toContainText("1 pair(s) closer than wake spacing");
+});
+
+test("runway change alerts notify shortly before a forecast change", async ({ page }) => {
+  // 15 minutes before the top of the hour; the TAF turns the wind at that hour.
+  const changeAt = Math.ceil(Date.now() / 3_600_000 + 1) * 3600;
+  await page.clock.setFixedTime(changeAt * 1000 - 15 * 60_000);
+  // Record notifications instead of showing them.
+  await page.addInitScript(() => {
+    const sent: { title: string; body?: string }[] = [];
+    (window as unknown as { __sent: typeof sent }).__sent = sent;
+    // Permission lives in sessionStorage so it survives the reload, like a real grant.
+    class FakeNotification {
+      static get permission() {
+        return sessionStorage.getItem("fake-permission") ?? "default";
+      }
+      static async requestPermission() {
+        sessionStorage.setItem("fake-permission", "granted");
+        return "granted";
+      }
+      constructor(title: string, options?: NotificationOptions) {
+        sent.push({ title, body: options?.body });
+      }
+    }
+    Object.defineProperty(window, "Notification", { value: FakeNotification, configurable: true });
+  });
+  await mockApis(page);
+  await mockChangingTaf(page, changeAt);
+  await openAirport(page, "/airport/LTFJ");
+
+  const alerts = page.getByTestId("runway-alerts");
+  await alerts.getByRole("button", { name: "Alert me about runway changes" }).click();
+  await expect(alerts.getByRole("button", { name: "Runway change alerts on" })).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __sent: { title: string; body?: string }[] }).__sent))
+    .toEqual([{ title: "LTFJ: runway change in 15 min", body: expect.stringContaining("24L → 06") }]);
+
+  // The preference survives a reload, and the same change isn't notified twice.
+  await page.reload();
+  await expect(page.getByTestId("runway-alerts").getByRole("button", { name: "Runway change alerts on" })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent)).toEqual([]);
+});
+
 test("the runway forecast shows a delay outlook from live demand", async ({ page }) => {
   await mockApis(page, [LTFJ_ARRIVAL]);
   await mockSteadyTaf(page);
@@ -163,6 +220,8 @@ test("the runway forecast shows a delay outlook from live demand", async ({ page
 });
 
 test("the public API documents itself and rejects bad codes", async ({ mocked: page, request }) => {
+  // The live embed previews would fetch real weather on the server.
+  await page.route("**/embed/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>card</p>" }));
   await page.goto("/");
   await page.getByRole("contentinfo").getByRole("link", { name: "API" }).click();
   await expect(page).toHaveURL(/\/developers$/);
@@ -173,6 +232,17 @@ test("the public API documents itself and rejects bad codes", async ({ mocked: p
   expect(unknown.status()).toBe(404);
   expect(unknown.headers()["access-control-allow-origin"]).toBe("*");
   expect((await request.get("/api/v1/runway/ab")).status()).toBe(400);
+
+  const spec = await request.get("/api/v1/openapi.json");
+  expect(spec.status()).toBe(200);
+  expect((await spec.json()).openapi).toBe("3.1.0");
+
+  const embed = page.getByTestId("embed-docs");
+  await expect(embed).toContainText('<iframe src="https://runway-ops-nu.vercel.app/embed/LTFM');
+  await expect(embed.locator("iframe")).toHaveCount(2);
+  const missing = await request.get("/embed/ZZZZ");
+  expect(missing.status()).toBe(404);
+  expect(missing.headers()["content-type"]).toContain("text/html");
 });
 
 test("the units switch converts lengths and speeds", async ({ mocked: page }) => {

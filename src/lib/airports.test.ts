@@ -14,6 +14,27 @@ describe("airport search", () => {
     expect(icaos).toEqual(expect.arrayContaining(["LTFM", "LTFJ"]));
   });
 
+  it("understands Turkish city names, old spellings and metro codes", () => {
+    const first = (q: string) => searchAirports(q).map((a) => a.icao);
+    expect(first("Londra")).toEqual(expect.arrayContaining(["EGLL", "EGKK"]));
+    expect(first("münih")[0]).toBe("EDDM");
+    expect(first("Kahire")[0]).toBe("HECA");
+    expect(first("bombay")[0]).toBe("VABB");
+    expect(first("NYC")).toEqual(expect.arrayContaining(["KJFK", "KLGA"]));
+    expect(first("lefkoşa")[0]).toBe("LCEN");
+  });
+
+  it("lists a country's large airports by its English or Turkish name", () => {
+    for (const q of ["Germany", "almanya"]) {
+      const found = searchAirports(q);
+      expect(found.map((a) => a.icao)).toEqual(expect.arrayContaining(["EDDF", "EDDM"]));
+      expect(found.every((a) => a.country === "DE")).toBe(true);
+    }
+    expect(searchAirports("ingiltere", 20).map((a) => a.icao)).toContain("EGLL");
+    // A code or city match still beats the country list.
+    expect(searchAirports("Türkiye", 30).every((a) => a.country === "TR")).toBe(true);
+  });
+
   it("ignores queries shorter than two characters", () => {
     expect(searchAirports("a")).toEqual([]);
   });
