@@ -67,7 +67,7 @@ function endsOf(airport: Airport): EndInfo[] {
 }
 
 export function PerformancePanel({ airport, metar, recommendedIdent, request = null, scenario = null }: Props) {
-  const { t, format, locale } = useI18n();
+  const { t, format, locale, units } = useI18n();
   const p = t.performance;
   const ends = useMemo(() => endsOf(airport), [airport]);
 
@@ -149,7 +149,8 @@ export function PerformancePanel({ airport, metar, recommendedIdent, request = n
   const maxTow = mode === "takeoff" ? maxTakeoffMass(ac, main.c, main.availableM) : null;
   const all = ends.map((info) => ({ info, ...evaluate(info) }));
 
-  const m = (n: number) => `${Math.round(n).toLocaleString(locale)} m`;
+  // Distances are computed in metres; shown in the chosen length unit.
+  const m = (n: number) => (units.length === "m" ? `${Math.round(n).toLocaleString(locale)} m` : `${Math.round(n / 0.3048).toLocaleString(locale)} ft`);
   const ft = (n: number) => `${Math.round(n).toLocaleString(locale)} ft`;
   const kg = (n: number) => `${Math.round(n).toLocaleString(locale)} kg`;
 

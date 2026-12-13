@@ -101,7 +101,9 @@ function approachLines(airport: Airport, activeEnds: readonly string[]): GeoJSON
 }
 
 /** Aircraft as GeoJSON points, dead-reckoned to `now` so they move smoothly. */
-function aircraftGeoJson(traffic: MapTraffic | null, now: number): GeoJSON.FeatureCollection {
+const knots = (kt: number) => `${Math.round(kt)} kt`;
+
+function aircraftGeoJson(traffic: MapTraffic | null, now: number, speed: (kt: number) => string = knots): GeoJSON.FeatureCollection {
   if (!traffic) return { type: "FeatureCollection", features: [] };
   const elapsed = (now - traffic.receivedAt) / 1000;
   return {
@@ -122,7 +124,7 @@ function aircraftGeoJson(traffic: MapTraffic | null, now: number): GeoJSON.Featu
           // Whether the performance calculator has a model for this type.
           perf: matchAircraftType(ac.type) !== null,
           callsign: ac.callsign ?? ac.id.toUpperCase(),
-          detail: [ac.type, alt, ac.groundSpeedKt !== null ? `${Math.round(ac.groundSpeedKt)} kt` : null]
+          detail: [ac.type, alt, ac.groundSpeedKt !== null ? speed(ac.groundSpeedKt) : null]
             .filter(Boolean)
             .join(" · "),
           track: ac.trackDeg ?? 0,
@@ -187,14 +189,17 @@ interface Props {
   traffic: MapTraffic | null;
   /** Adds an action button to the aircraft popup. */
   onAircraftSelect?: { label: string; onSelect: (id: string) => void };
+  /** Shows a speed in the chosen unit (knots by default). */
+  formatSpeed?: (kt: number) => string;
 }
 
-export function AirportMap({ airport, activeEnds, traffic, onAircraftSelect }: Props) {
+export function AirportMap({ airport, activeEnds, traffic, onAircraftSelect, formatSpeed = knots }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const trafficRef = useRef<MapTraffic | null>(null);
   // Latest select callback, read from the long-lived map event handlers.
   const selectRef = useRef(onAircraftSelect);
+  const speedRef = useRef(formatSpeed);
 
   // Create the map once per airport.
   useEffect(() => {
@@ -221,7 +226,7 @@ export function AirportMap({ airport, activeEnds, traffic, onAircraftSelect }: P
       map.addSource("approach-lines", { type: "geojson", data: approachLines(airport, []) });
       map.addSource("runways", { type: "geojson", data: polygons });
       map.addSource("runway-labels", { type: "geojson", data: labels });
-      map.addSource("aircraft", { type: "geojson", data: aircraftGeoJson(trafficRef.current, Date.now()) });
+      map.addSource("aircraft", { type: "geojson", data: aircraftGeoJson(trafficRef.current, Date.now(), speedRef.current) });
       if (!map.hasImage("plane")) map.addImage("plane", planeIcon(), { sdf: true, pixelRatio: 2 });
 
       map.addLayer({
@@ -337,7 +342,7 @@ export function AirportMap({ airport, activeEnds, traffic, onAircraftSelect }: P
     const timer = setInterval(() => {
       if (!onScreen || document.hidden) return;
       const src = map.getSource("aircraft") as GeoJSONSource | undefined;
-      if (src && trafficRef.current) src.setData(aircraftGeoJson(trafficRef.current, Date.now()));
+      if (src && trafficRef.current) src.setData(aircraftGeoJson(trafficRef.current, Date.now(), speedRef.current));
     }, 1000);
 
     return () => {
@@ -366,11 +371,18 @@ export function AirportMap({ airport, activeEnds, traffic, onAircraftSelect }: P
     selectRef.current = onAircraftSelect;
   }, [onAircraftSelect]);
 
+  // A new speed unit: redraw the popup texts.
+  useEffect(() => {
+    speedRef.current = formatSpeed;
+    const src = mapRef.current?.getSource("aircraft") as GeoJSONSource | undefined;
+    src?.setData(aircraftGeoJson(trafficRef.current, Date.now(), formatSpeed));
+  }, [formatSpeed]);
+
   // New traffic snapshot: remember it for the animation loop and draw it now.
   useEffect(() => {
     trafficRef.current = traffic;
     const src = mapRef.current?.getSource("aircraft") as GeoJSONSource | undefined;
-    src?.setData(aircraftGeoJson(traffic, Date.now()));
+    src?.setData(aircraftGeoJson(traffic, Date.now(), speedRef.current));
   }, [traffic]);
 
   return <div ref={container} className="h-full min-h-[360px] w-full" />;

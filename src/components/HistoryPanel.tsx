@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
-import { runwayHistory, windRose, type HistorySegment, type WindRose } from "@/lib/history";
+import { ROSE_BINS, runwayHistory, windRose, type HistorySegment, type WindRose } from "@/lib/history";
+import { convertSpeed } from "@/lib/units";
 import type { Airport, Metar } from "@/lib/types";
 import { LineChart } from "./LineChart";
 
@@ -26,7 +27,7 @@ const hhmm = (sec: number) => {
 const hourZ = (sec: number) => `${String(new Date(sec * 1000).getUTCHours()).padStart(2, "0")}Z`;
 
 export function HistoryPanel({ airport, activeIdents }: Props) {
-  const { t, format, locale } = useI18n();
+  const { t, format, locale, spd, spdUnit, units } = useI18n();
   const h = t.history;
   const [data, setData] = useState<{ metars: Metar[]; now: number } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -92,7 +93,7 @@ export function HistoryPanel({ airport, activeIdents }: Props) {
               } />
             <Stat
               label={h.strongest}
-              value={strongest ? `${strongest.kt} kt · ${hhmm(strongest.time)}` : "–"}
+              value={strongest ? `${spd(strongest.kt)} · ${hhmm(strongest.time)}` : "–"}
             />
             <Stat
               label={h.prevailing}
@@ -133,13 +134,13 @@ export function HistoryPanel({ airport, activeIdents }: Props) {
                 // Gusts first, so the wind line is drawn on top and the gust
                 // line only shows where it rises above it.
                 series={[
-                  { name: h.gust, color: GUST_COLOR, values: points.map((p) => p.wind.gustKt ?? p.wind.speedKt) },
-                  { name: h.speed, color: SPEED_COLOR, values: points.map((p) => p.wind.speedKt) },
+                  { name: h.gust, color: GUST_COLOR, values: points.map((p) => convertSpeed(p.wind.gustKt ?? p.wind.speedKt, units.speed)) },
+                  { name: h.speed, color: SPEED_COLOR, values: points.map((p) => convertSpeed(p.wind.speedKt, units.speed)) },
                 ]}
                 xFormat={hourZ}
-                yFormat={(v) => `${Math.round(v)} kt`}
+                yFormat={(v) => `${Math.round(v)} ${spdUnit}`}
                 xLabel={h.time}
-                yLabel="kt"
+                yLabel={spdUnit}
                 ariaLabel={h.windChart}
               />
             </figure>
@@ -147,12 +148,19 @@ export function HistoryPanel({ airport, activeIdents }: Props) {
               <figcaption className="mb-2 text-sm font-medium text-slate-300">{h.rose}</figcaption>
               <Rose rose={rose} compass={[h.compass.n, h.compass.e, h.compass.s, h.compass.w]} label={h.rose} />
               <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-slate-400">
-                {h.roseBins.map((label, i) => (
-                  <li key={label} className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: ROSE_COLORS[i] }} />
-                    {label}
-                  </li>
-                ))}
+                {h.roseBins.map((template, i) => {
+                  const label = format(template, {
+                    a: convertSpeed(ROSE_BINS[0], units.speed),
+                    b: convertSpeed(ROSE_BINS[1], units.speed),
+                    u: spdUnit,
+                  });
+                  return (
+                    <li key={template} className="flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: ROSE_COLORS[i] }} />
+                      {label}
+                    </li>
+                  );
+                })}
                 <li>{format(h.calm, { pct: `${Math.round(rose.calm * 100).toLocaleString(locale)}%` })}</li>
               </ul>
             </figure>

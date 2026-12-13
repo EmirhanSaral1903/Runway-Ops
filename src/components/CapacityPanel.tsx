@@ -47,7 +47,7 @@ const PRACTICAL_DELAY_S = 240;
 const ROLES: RunwayRole[] = ["mixed", "arrivals", "departures"];
 
 export function CapacityPanel({ airport, activeIdents, headwindKt, wind = null, liveDemand = null, scenario = null }: Props) {
-  const { t, format, locale } = useI18n();
+  const { t, format, locale, spd } = useI18n();
   const c = t.capacity;
 
   // Without wind data, assume the longest runway is in use.
@@ -336,7 +336,7 @@ export function CapacityPanel({ airport, activeIdents, headwindKt, wind = null, 
                   ? format(c.closure.moved, { runways: plan.idents.join(" / ") })
                   : format(c.closure.kept, { runways: plan.idents.join(" / ") })}
                 {plan.crosswindKt !== null &&
-                  " " + format(c.closure.wind, { head: Math.round(plan.headwindKt ?? 0), cross: Math.round(plan.crosswindKt) })}
+                  " " + format(c.closure.wind, { head: spd(plan.headwindKt ?? 0), cross: spd(plan.crosswindKt) })}
               </p>
               {capacity > baseline.capacity + 0.5 && <p className="mt-1 text-xs opacity-80">{c.closure.better}</p>}
               {!plan.withinLimits && <p className="mt-1 text-xs font-semibold text-rose-200">⚠ {c.closure.outOfLimits}</p>}

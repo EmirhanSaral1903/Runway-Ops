@@ -8,6 +8,7 @@ import { alignForecasts, larger, summarizeAirport, type AirportComparison, type 
 import { capacityForecast } from "@/lib/capacityForecast";
 import { runwayForecast, type Taf } from "@/lib/taf";
 import type { Airport, Metar } from "@/lib/types";
+import { convertSpeed, speedLabel } from "@/lib/units";
 import { AirportSearch } from "./AirportSearch";
 import { LineChart } from "./LineChart";
 
@@ -61,7 +62,7 @@ function useMetar(icao: string | null): Load | null {
 }
 
 export function CompareView({ a, b }: { a: Airport | null; b: Airport | null }) {
-  const { t, format, locale } = useI18n();
+  const { t, format, spd, len, units } = useI18n();
   const router = useRouter();
   const metarA = useMetar(a?.icao ?? null);
   const metarB = useMetar(b?.icao ?? null);
@@ -91,12 +92,12 @@ export function CompareView({ a, b }: { a: Airport | null; b: Airport | null }) 
   }, [a, b, tafA, tafB, sumA, sumB]);
   const outlookPending = !!(a && b) && (!tafA || !tafB || !sumA || !sumB);
 
-  const ft = (v: number | null) => (v === null ? "–" : `${v.toLocaleString(locale)} ft`);
-  const kt = (v: number | null) => (v === null ? "–" : `${v} kt`);
+  const ft = (v: number | null) => (v === null ? "–" : len(v));
+  const kt = (v: number | null) => (v === null ? "–" : spd(v));
   const wind = (m: Metar | null | undefined) =>
     !m
       ? "–"
-      : `${m.windDir === null ? "VRB" : `${String(m.windDir).padStart(3, "0")}°`} ${m.windSpeedKt}${m.windGustKt ? `G${m.windGustKt}` : ""} kt`;
+      : `${m.windDir === null ? "VRB" : `${String(m.windDir).padStart(3, "0")}°`} ${convertSpeed(m.windSpeedKt, units.speed)}${m.windGustKt ? `G${convertSpeed(m.windGustKt, units.speed)}` : ""} ${speedLabel(units.speed)}`;
 
   type Row = { label: string; a: string; b: string; better?: Better };
   const rows: Row[] =

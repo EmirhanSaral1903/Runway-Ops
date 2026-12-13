@@ -138,7 +138,7 @@ test("compare page shows two airports side by side", async ({ mocked: page }) =>
 test("dashboard links to the comparison and watches for go-arounds", async ({ mocked: page }) => {
   await openAirport(page, "/airport/LTFJ");
   await expect(page.getByTestId("go-arounds")).toContainText("None seen");
-  await page.getByRole("link", { name: /Compare/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /Compare/ }).click();
   await expect(page).toHaveURL(/\/compare\?a=LTFJ$/);
   await expect(page.getByTestId("compare-a")).toContainText("LTFJ");
 });
@@ -173,4 +173,18 @@ test("the public API documents itself and rejects bad codes", async ({ mocked: p
   expect(unknown.status()).toBe(404);
   expect(unknown.headers()["access-control-allow-origin"]).toBe("*");
   expect((await request.get("/api/v1/runway/ab")).status()).toBe(400);
+});
+
+test("the units switch converts lengths and speeds", async ({ mocked: page }) => {
+  await openAirport(page, "/airport/LTFJ");
+  const weather = page.getByText(/^240° \/ /);
+  await expect(weather).toHaveText("240° / 12 kt");
+  await page.getByRole("combobox", { name: "Units" }).selectOption("ft-kmh");
+  await expect(weather).toHaveText("240° / 22 km/h");
+  await expect(page.getByText(/^Elevation$/).locator("..")).toContainText("ft (");
+
+  // The choice is kept in a cookie.
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Units" })).toHaveValue("ft-kmh");
+  await expect(weather).toHaveText("240° / 22 km/h");
 });

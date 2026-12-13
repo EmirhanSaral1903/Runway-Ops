@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AirportSearch } from "./AirportSearch";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { UnitsSwitcher } from "./UnitsSwitcher";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -23,6 +24,7 @@ export function SiteHeader() {
               <AirportSearch compact />
             </div>
           )}
+          <UnitsSwitcher />
           <LanguageSwitcher />
         </div>
       </div>

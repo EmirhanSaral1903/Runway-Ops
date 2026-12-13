@@ -15,7 +15,6 @@ import {
   type AircraftStatus,
   type TrafficSnapshot,
 } from "@/lib/traffic";
-import { ftToM } from "@/lib/geo";
 import { RunwayDiagram } from "./RunwayDiagram";
 import { RunwayTable } from "./RunwayTable";
 import { WeatherCard } from "./WeatherCard";
@@ -175,7 +174,7 @@ function useScreenClass() {
 }
 
 export function AirportDashboard({ airport }: { airport: Airport }) {
-  const { t, format, locale } = useI18n();
+  const { t, format, len, spd } = useI18n();
   const search = useLocationSearch();
   const screen = useScreenClass();
   const [mapRequested, setMapRequested] = useState(false);
@@ -317,10 +316,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
   );
   const mapSelect = useMemo(() => ({ label: t.performance.calculate, onSelect: selectAircraft }), [t, selectAircraft]);
 
-  const elevation =
-    airport.elevationFt !== null
-      ? `${airport.elevationFt.toLocaleString(locale)} ft (${Math.round(ftToM(airport.elevationFt)).toLocaleString(locale)} m)`
-      : "–";
+  const elevation = airport.elevationFt !== null ? len(airport.elevationFt, true) : "–";
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
@@ -376,7 +372,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
                 labels={{ open: t.map.openInteractive, note: t.map.previewNote, nm: t.map.nm }}
               />
             ) : (
-              <AirportMap airport={airport} activeEnds={activeIdents} traffic={mapTraffic} onAircraftSelect={mapSelect} />
+              <AirportMap airport={airport} activeEnds={activeIdents} traffic={mapTraffic} onAircraftSelect={mapSelect} formatSpeed={spd} />
             )}
           </div>
           {/* Map attribution, rendered with the page rather than by MapLibre after it loads. */}

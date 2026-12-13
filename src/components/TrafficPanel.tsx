@@ -31,7 +31,7 @@ const AGREEMENT_STYLES = {
 const ORDER: Record<AircraftStatus["kind"], number> = { rolling: 0, arrival: 1, departure: 2, ground: 3, airborne: 4 };
 
 export function TrafficPanel({ airport, snapshot, statuses, observation, state, onSelect, goArounds = [], since = null }: Props) {
-  const { t, format, locale } = useI18n();
+  const { t, format, locale, spd } = useI18n();
 
   const rows = (snapshot?.aircraft ?? [])
     .map((ac) => ({
@@ -178,6 +178,7 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state, 
                       status={status}
                       label={statusText(status)}
                       locale={locale}
+                      speed={spd}
                       action={onSelect && matchAircraftType(ac.type) ? { label: t.performance.calculate, run: () => onSelect(ac.id) } : null}
                     />
                   ))}
@@ -196,12 +197,14 @@ function TrafficRow({
   status,
   label,
   locale,
+  speed,
   action,
 }: {
   ac: Aircraft;
   status: AircraftStatus;
   label: string;
   locale: string;
+  speed: (kt: number) => string;
   action: { label: string; run: () => void } | null;
 }) {
   const color = STATUS_COLORS[status.kind];
@@ -213,7 +216,7 @@ function TrafficRow({
         {ac.onGround ? "GND" : ac.altitudeFt !== null ? `${Math.round(ac.altitudeFt).toLocaleString(locale)} ft` : "–"}
       </td>
       <td className="py-2 pr-3 text-slate-300">
-        {ac.groundSpeedKt !== null ? `${Math.round(ac.groundSpeedKt)} kt` : "–"}
+        {ac.groundSpeedKt !== null ? speed(ac.groundSpeedKt) : "–"}
       </td>
       <td className="py-2 pr-3">
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap" style={{ color }}>

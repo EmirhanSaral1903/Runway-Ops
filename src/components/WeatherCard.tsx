@@ -18,7 +18,7 @@ interface Props {
 }
 
 export function WeatherCard({ metar, state, onRefresh }: Props) {
-  const { t, format, locale } = useI18n();
+  const { t, format, locale, spd } = useI18n();
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
@@ -53,10 +53,10 @@ export function WeatherCard({ metar, state, onRefresh }: Props) {
               <span className="text-2xl font-bold text-sky-300">
                 {metar.windSpeedKt === 0
                   ? t.weather.calm
-                  : `${metar.windDir === null ? t.weather.variable : `${fmtHeading(metar.windDir)}°`} / ${metar.windSpeedKt} kt`}
+                  : `${metar.windDir === null ? t.weather.variable : `${fmtHeading(metar.windDir)}°`} / ${spd(metar.windSpeedKt)}`}
               </span>
               {metar.windGustKt && (
-                <span className="ml-2 text-amber-300">{format(t.weather.gusting, { gust: metar.windGustKt })}</span>
+                <span className="ml-2 text-amber-300">{format(t.weather.gusting, { gust: spd(metar.windGustKt) })}</span>
               )}
             </Item>
             <Item label={t.weather.temperature}>

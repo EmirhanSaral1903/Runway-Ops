@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/i18n/I18nProvider";
-import { fmtHeading, ftToM } from "@/lib/geo";
+import { fmtHeading } from "@/lib/geo";
 import { DEFAULT_LIMITS, type RunwayEndAnalysis } from "@/lib/wind";
 
 interface Props {
@@ -27,7 +27,7 @@ function surfaceName(code: string, locale: "en" | "tr") {
 }
 
 export function RunwayTable({ ranked, bestIdent, activeIdents, calm, hasWind }: Props) {
-  const { t, format, locale } = useI18n();
+  const { t, format, locale, spd, len } = useI18n();
   const best = ranked.find((r) => r.end.ident === bestIdent);
 
   // Show ends grouped by physical runway, preserving the ranking order.
@@ -36,7 +36,7 @@ export function RunwayTable({ ranked, bestIdent, activeIdents, calm, hasWind }: 
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">{t.runways.title}</h2>
         <span className="text-xs text-slate-400">
-          {format(t.runways.limits, { xw: DEFAULT_LIMITS.maxCrosswindKt, tw: DEFAULT_LIMITS.maxTailwindKt })}
+          {format(t.runways.limits, { xw: spd(DEFAULT_LIMITS.maxCrosswindKt), tw: spd(DEFAULT_LIMITS.maxTailwindKt) })}
         </span>
       </header>
 
@@ -59,10 +59,10 @@ export function RunwayTable({ ranked, bestIdent, activeIdents, calm, hasWind }: 
                 ) : (
                   <>
                     <div>
-                      {t.runways.headwind}: <b>{Math.round(best.steady.headwind)} kt</b>
+                      {t.runways.headwind}: <b>{spd(best.steady.headwind)}</b>
                     </div>
                     <div>
-                      {t.runways.crosswind}: <b>{Math.round(Math.abs(best.steady.crosswind))} kt</b>
+                      {t.runways.crosswind}: <b>{spd(Math.abs(best.steady.crosswind))}</b>
                     </div>
                   </>
                 )}
@@ -125,21 +125,18 @@ export function RunwayTable({ ranked, bestIdent, activeIdents, calm, hasWind }: 
                   </td>
                   <td className="py-2.5 pr-3 font-mono text-slate-300">{fmtHeading(r.end.headingTrue)}°</td>
                   <td className="py-2.5 pr-3 text-slate-300">
-                    {r.lengthFt.toLocaleString(locale)} ft
-                    <span className="ml-1 text-xs text-slate-300">
-                      ({Math.round(ftToM(r.lengthFt)).toLocaleString(locale)} m)
-                    </span>
+                    {len(r.lengthFt, true)}
                   </td>
                   <td className="py-2.5 pr-3 text-slate-300">{surfaceName(r.surface, locale)}</td>
                   {hasWind && (
                     <>
                       <td className={`py-2.5 pr-3 font-mono ${hw >= 0 ? "text-emerald-300" : "text-rose-200"}`}>
-                        {hw >= 0 ? `↓ ${hw}` : `↑ ${-hw}`} kt
+                        {hw >= 0 ? `↓ ${spd(hw)}` : `↑ ${spd(-hw)}`}
                       </td>
                       <td className="py-2.5 font-mono text-slate-300">
                         {xw === 0
-                          ? "0 kt"
-                          : `${Math.abs(xw)} kt ${xw > 0 ? t.runways.fromRight : t.runways.fromLeft}`}
+                          ? spd(0)
+                          : `${spd(Math.abs(xw))} ${xw > 0 ? t.runways.fromRight : t.runways.fromLeft}`}
                       </td>
                     </>
                   )}
