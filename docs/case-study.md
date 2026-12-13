@@ -63,8 +63,8 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 - **Rendering:** Next.js 16 App Router with Cache Components. Popular airports are prerendered, and weather is cached on the server (`"use cache"`).
 - **Shared links without losing prerendering:** reading the query string with `useSearchParams` would have made the whole dashboard client-rendered. Instead it is read after hydration with `useSyncExternalStore`, and only the two affected panels are remounted.
 - **Testing:**
-  - 123 unit tests cover the domain logic.
-  - 19 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison and the phone layout.
+  - 140 unit tests cover the domain logic.
+  - 21 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison, the arrival sequence, runway change alerts, the public API and the phone layout.
 - **Quality gates:** every push runs lint, typecheck, unit tests, build, end-to-end tests and **Lighthouse CI**.
 - **Bilingual UI:** the Turkish dictionary is type-checked against the English one, so a missing translation is a compile error.
 

@@ -63,8 +63,8 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 - **Sayfa üretimi:** Next.js 16 App Router ve Cache Components. Popüler havalimanları önceden üretilir; hava durumu sunucuda önbelleğe alınır (`"use cache"`).
 - **Önceden üretimi bozmadan paylaşım bağlantısı:** sorgu metnini `useSearchParams` ile okumak tüm paneli tarayıcıda üretilmeye zorlardı. Bunun yerine sayfa açıldıktan sonra `useSyncExternalStore` ile okunuyor ve yalnızca ilgili iki panel yeniden kuruluyor.
 - **Testler:**
-  - 123 birim testi alan mantığını kapsar.
-  - 19 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma ve telefon düzenini kapsar.
+  - 140 birim testi alan mantığını kapsar.
+  - 21 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma, varış sırası, pist değişikliği bildirimi, herkese açık API ve telefon düzenini kapsar.
 - **Kalite kontrolleri:** her gönderimde lint, tip kontrolü, birim testleri, derleme, uçtan uca testler ve **Lighthouse CI** çalışır.
 - **İki dilli arayüz:** Türkçe sözlük İngilizce sözlüğe göre tip denetiminden geçer; eksik çeviri derleme hatası verir.
 

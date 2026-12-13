@@ -1,7 +1,7 @@
 # Runway Ops
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
-![Unit tests](https://img.shields.io/badge/unit%20tests-123-brightgreen)
+![Unit tests](https://img.shields.io/badge/unit%20tests-140-brightgreen)
 ![E2E tests](https://img.shields.io/badge/e2e%20tests-Playwright-2EAD33)
 ![Lighthouse accessibility](https://img.shields.io/badge/Lighthouse%20a11y-100-brightgreen)
 
@@ -50,7 +50,7 @@ The modules are connected:
 
 ### 1. Find an airport
 
-Type an ICAO code (`LTFM`), IATA code (`IST`), airport name or city into the search box. Matching ignores accents and Turkish characters, so `istanbul` finds `İstanbul`. You can also pick one of the popular airports below the search box.
+Type an ICAO code (`LTFM`), IATA code (`IST`), airport name, city or country into the search box. Matching ignores accents and Turkish characters, so `istanbul` finds `İstanbul`. Turkish and older city names (`Londra`, `Münih`, `Bombay`), metropolitan codes (`NYC`, `LON`) and country names in English or Turkish (`Germany`, `Almanya`) work too. You can also pick one of the popular airports below the search box.
 
 ![Searching for "istanbul" shows Istanbul's airports](docs/screenshots/guide-1-search.png)
 
@@ -82,6 +82,8 @@ Mass isn't broadcast over ADS-B, so it starts at a typical value.
 
 ![Live traffic at Istanbul: aircraft classified by runway, compared with the wind-based recommendation](docs/screenshots/guide-3-traffic.png)
 
+**Arrival sequence** puts inbound aircraft in their estimated landing order, with each one's ICAO wake category (Light, Medium, Heavy, Super), its time to touchdown, and the gap to the aircraft ahead. Each gap is compared with the spacing the follower needs: the wake minimum or 3 NM radar separation. Pairs that are closer are highlighted, since controllers will have to slow them down or extend their path. Only aircraft within 25 NM are visible, so the list covers roughly the next 10–15 minutes.
+
 ### 4. Check the runway analysis
 
 Every runway end is ranked against the wind:
@@ -102,6 +104,7 @@ The recommended end is highlighted, along with any parallel runways used in the 
 - **Colour:** the same direction as now is green, a different direction is amber, and no runway within limits is red.
 - **Markers:** a dashed border marks a BECMG change in progress; ▲ marks a temporary (TEMPO/PROB) wind that could push the runway out of limits.
 - **The headline** names the next runway change and its time, followed by any later changes.
+- **Alerts:** *Alert me about runway changes* sends a browser notification 30 minutes before a forecast runway change, and when the wind changes the runway in use. It works only while the page is open, the setting is kept per airport, and nothing is sent to a server.
 
 The raw TAF is one click away. In the example below, Denver is expected to turn from 16R to 25 at 15Z, and then to 34L at 17Z when the wind strengthens to 320°/20 kt gusting 30.
 
@@ -244,13 +247,19 @@ Below the table, **Capacity over the next 24 hours** puts both airports' TAF-bas
 
 [`/developers`](https://runway-ops-nu.vercel.app/developers) documents a free JSON API: `GET /api/v1/runway/{icao}` returns the airport and its runways, the latest METAR, the runway the wind favours with head-, cross- and tailwind for every end, capacity in the current wind, and the TAF runway forecast with hourly capacity. No key is needed, CORS is open, and responses are cached for about 5 minutes. For example: [`/api/v1/runway/LTFM`](https://runway-ops-nu.vercel.app/api/v1/runway/LTFM).
 
+An **OpenAPI 3.1 description** is at [`/api/v1/openapi.json`](https://runway-ops-nu.vercel.app/api/v1/openapi.json), so tools such as Postman or Swagger UI can read the API directly.
+
+To show the runway in use on another site, embed the **runway card**: `<iframe src="https://runway-ops-nu.vercel.app/embed/LTFM?lang=en&theme=dark" width="320" height="200" style="border:0"></iframe>`. It shows the runways in use, wind, capacity and the next forecast change. It takes `lang`, `units` and `theme` options, uses no JavaScript and reloads every 5 minutes.
+
 ![The API documentation page: endpoint, fields, an example response and a JavaScript snippet](docs/screenshots/guide-9-api.png)
 
 ---
 
 ## Features
 
-- **Airport search** over 4,439 airports and 6,404 runways. Accent-insensitive and ranked (exact ICAO/IATA match first).
+- **Airport search** over 4,439 airports and 6,404 runways:
+  - accent-insensitive and ranked, with exact ICAO/IATA matches first
+  - Turkish and older city names, metro codes, and country names in English or Turkish
 - **Interactive map** (MapLibre GL, OpenFreeMap tiles):
   - runways at their true width
   - active runways and approach paths highlighted
@@ -271,6 +280,8 @@ Below the table, **Capacity over the next 24 hours** puts both airports' TAF-bas
   - runway use observed from traffic compared with the wind-based recommendation
   - smooth movement between 15-second updates
   - go-around detection
+  - arrival sequence with wake-category spacing
+- **Runway change alerts:** browser notifications before a forecast runway change.
 - **Take-off & landing calculator:**
   - 10 aircraft types; mass, runway, runway condition, temperature, QNH and wind as inputs
   - required vs. available distance, V-speeds and density altitude
@@ -288,11 +299,11 @@ Below the table, **Capacity over the next 24 hours** puts both airports' TAF-bas
   - live ADS-B demand → capacity simulation
 - **Shareable scenarios:** a *Copy link* button stores the performance or capacity inputs in the URL.
 - **Social preview images:** generated per airport (runway sketch and facts) and for the home page.
-- **Public JSON API** (`/api/v1/runway/{icao}`) with a documentation page.
+- **Public JSON API** (`/api/v1/runway/{icao}`) with a documentation page, an OpenAPI 3.1 description and an embeddable runway card.
 - **English / Turkish** throughout, with metres or feet and knots or km/h.
 - **Tested & automated:**
-  - 123 unit tests (Vitest) for the domain logic
-  - 19 end-to-end tests (Playwright) with mocked weather and traffic
+  - 140 unit tests (Vitest) for the domain logic
+  - 21 end-to-end tests (Playwright) with mocked weather and traffic
   - Lighthouse CI on every push
   - GitHub Actions runs lint → typecheck → unit tests → build → end-to-end tests → Lighthouse; deployed on Vercel
 
@@ -527,6 +538,32 @@ The four modules were built separately. This step makes them work as one system.
 
 > **Finding:** at first, reading the units cookie after hydration always stored a new object, so every panel rendered once more while the page was still hydrating. For a moment, end-to-end tests then saw two copies of the shared panels, and their strict selectors failed. The provider now keeps the previous object when nothing changed. The suite passed 3 full runs in a row afterwards.
 
+### Step 17 — Arrival sequence, embeddable card, OpenAPI, alerts & a smarter search
+
+- **Arrival sequence** (`src/lib/sequence.ts`, `ArrivalSequence`):
+  - The same inbound ETA as the demand estimate orders the arrivals.
+  - Each aircraft's type designator gives its wake category: a short list of heavies and supers, light types by prefix, and Medium for the rest.
+  - The gap to the aircraft ahead is compared with `max(3 NM, ICAO wake minimum)` at the follower's speed, capped at 160 kt for final approach.
+- **Embeddable card** (`src/lib/embed.ts`, `/embed/[icao]`):
+  - A route handler returns a self-contained HTML card built from the public report, with no React and no JavaScript.
+  - It reloads itself every 5 minutes and sends `frame-ancestors *` so any site can frame it.
+  - The `/developers` page shows it live in both themes.
+- **OpenAPI 3.1** (`src/lib/openapi.ts`, `/api/v1/openapi.json`):
+  - The schema is written once in TypeScript.
+  - A unit test validates real reports against it, with `additionalProperties: false`. A field added to the report without being documented fails the test.
+  - Before release, live reports for six airports were also checked against it.
+- **Runway change alerts** (`src/lib/alerts.ts`, `RunwayAlerts`):
+  - Every minute, the browser checks whether a forecast change is within 30 minutes, and also watches the recommended runway.
+  - Sent alerts are remembered in `sessionStorage`, so a reload doesn't repeat them. The on/off choice is kept per airport in `localStorage`.
+  - The end-to-end test fixes the page clock 15 minutes before a TAF change and records notifications with a stand-in `Notification`.
+- **Search** (`src/lib/cityAliases.ts`):
+  - Searching already covered IATA codes and cities. The gap was other names: `Londra`, `Kahire`, `NYC` and `Germany` all returned nothing.
+  - Turkish exonyms, older spellings and metro codes now map to the city in the data.
+  - Country names come from `Intl.DisplayNames` in English and Turkish, so no country list has to be maintained. A country search lists its large airports, those with more and longer runways first.
+- **Tests:** 17 more unit tests (sequence, embed, OpenAPI, alerts, search) and 2 more end-to-end tests (wake spacing in the sequence, alerts with a fixed clock). The API test now also covers the embed and OpenAPI endpoints.
+
+> **Finding:** the first version of the sequence looked 30 minutes ahead, but traffic is only fetched within 25 NM: about 7 minutes at approach speeds, plus vectoring. Dubai showed just three arrivals "in the next 30 minutes". The window is now 15 minutes, and the panel says the radius limits what it can see.
+
 ---
 
 ## How it works
@@ -660,6 +697,11 @@ src/lib/
   scenario.ts               shareable scenario links (query string ↔ panel inputs)
   report.ts                 the public API's JSON report (same modules as the dashboard)
   units.ts                  display units (m/ft, kt/km/h) and their formatting
+  sequence.ts               arrival sequence and wake categories from ADS-B
+  embed.ts                  the embeddable runway card (plain HTML)
+  openapi.ts                OpenAPI 3.1 description of the public API
+  alerts.ts                 runway-change alert timing and preference
+  cityAliases.ts            other city names, metro codes and country aliases for search
   og/card.tsx               shared parts of the social preview images
 src/components/             dashboard, map, diagram, traffic, runway table, performance & capacity panels, SVG charts
 src/app/
@@ -719,6 +761,10 @@ npm run dev          # http://localhost:3000
 - [x] Delay outlook from live demand and the TAF
 - [x] Public JSON API
 - [x] Metres / feet and knots / km/h
+- [x] Arrival sequence with wake spacing
+- [x] Embeddable runway card and OpenAPI description
+- [x] Runway change alerts
+- [x] Search by Turkish city names, metro codes and countries
 - [ ] Runway closures from real NOTAMs
 - [ ] Track how often the recommended runway matches the runway actually used
 
@@ -747,11 +793,13 @@ npm run dev          # http://localhost:3000
 5. **Kapasite ve gecikme simülasyonu:** ICAO iz türbülansı ayrımlarıyla çalışan olay tabanlı bir kuyruk modelidir. Kullanılan pistlerin saatte kaç hareket kaldırabildiğini ve talep arttıkça gecikmenin nasıl büyüdüğünü gösterir. Grafikler: bekleyen uçaklar, talebe göre gecikme eğrisi ve pist zaman çizelgesi. TAF'tan saat saat kapasite tahmini de çıkarır.
 6. **Havalimanı karşılaştırma:** İki havalimanının pistlerini, rüzgara göre kullanılan pistini ve bu rüzgardaki kapasitesini yan yana gösterir.
 7. **Gecikme görünümü:** Canlı trafikten ölçülen talebi her tahmin saatinin pistleriyle kuyruk simülasyonundan geçirir ve saat saat ortalama gecikmeyi gösterir.
-8. **Herkese açık API:** `/api/v1/runway/{icao}` adresinden aynı bilgileri JSON olarak verir; anahtar gerekmez ([dokümantasyon](https://runway-ops-nu.vercel.app/developers)).
+8. **Herkese açık API:** `/api/v1/runway/{icao}` adresinden aynı bilgileri JSON olarak verir; anahtar gerekmez ([dokümantasyon](https://runway-ops-nu.vercel.app/developers)). OpenAPI 3.1 tanımı `/api/v1/openapi.json` adresindedir. `/embed/{icao}` ise başka sitelere iframe ile eklenebilen küçük bir pist kartı verir.
+9. **Varış sırası:** Gelen uçakları tahmini iniş sırasına koyar. Her uçağın iz türbülansı kategorisini ve öndekiyle arasındaki süreyi gösterir. Gerekli aralıktan yakın olan çiftleri işaretler.
+10. **Pist değişikliği bildirimi:** Sayfa açıkken, tahmindeki bir pist değişikliğinden 30 dakika önce ve rüzgar kullanılan pisti değiştirdiğinde tarayıcı bildirimi gönderir.
 
 **Siteyi kullanma:**
 
-1. Arama kutusuna ICAO/IATA kodu, havalimanı ya da şehir adı yazın.
+1. Arama kutusuna ICAO/IATA kodu, havalimanı, şehir ya da ülke adı yazın. `Londra`, `Münih`, `NYC` ve `Almanya` gibi aramalar da çalışır.
 2. Harita, hava durumu ve pist diyagramına bakın.
 3. Canlı trafik panelinde hangi pistlerin kullanıldığını görün.
 4. Pist analizinde rüzgar bileşenlerini inceleyin. **Son 24 saat** panelinde rüzgarın gün içindeki seyrini, rüzgar gülünü ve pist yönü değişikliklerini görün. Pist tahmini panelinde önümüzdeki saatlerde pist değişikliği beklenip beklenmediğini ve saatlik kapasitenin nasıl değişeceğini görün.
@@ -779,6 +827,7 @@ npm run dev          # http://localhost:3000
 14. Saatlik kapasite tahmini, pas geçme tespiti ve havalimanı karşılaştırma
 15. Masaüstünde haritanın ilk etkileşimde yüklenmesi (Lighthouse ~63 → 98–99) ve karşılaştırmaya 24 saatlik kapasite grafiği
 16. Gecikme görünümü, telefon Lighthouse ölçümü, herkese açık API ve birim seçimi
+17. Varış sırası, gömülebilir pist kartı, OpenAPI tanımı, pist değişikliği bildirimi ve Türkçe şehir ve ülke adlarıyla arama
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 
