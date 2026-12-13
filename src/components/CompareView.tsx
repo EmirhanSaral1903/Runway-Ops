@@ -192,10 +192,11 @@ export function CompareView({ a, b }: { a: Airport | null; b: Airport | null }) 
               ⇄ {t.compare.swap}
             </button>
           </div>
-          <table className="w-full min-w-[420px] text-sm">
+          {/* Fixed column widths, so the columns don't jump as values arrive. */}
+          <table className="w-full min-w-[420px] table-fixed text-sm">
             <thead>
               <tr className="border-b border-slate-800 text-left text-xs text-slate-400">
-                <th className="py-2 pr-3 font-medium">
+                <th className="w-[38%] py-2 pr-3 font-medium">
                   <span className="sr-only">{t.compare.metric}</span>
                 </th>
                 <th className="py-2 pr-3 font-mono font-medium">{a.icao}</th>
@@ -214,10 +215,14 @@ export function CompareView({ a, b }: { a: Airport | null; b: Airport | null }) 
               ))}
             </tbody>
           </table>
-          {(metarA?.state === "error" || metarB?.state === "error") && (
-            <p className="mt-3 text-xs text-rose-300">{t.compare.weatherError}</p>
-          )}
-          {(!metarA || !metarB) && <p className="mt-3 text-xs text-slate-400">{t.compare.loading}</p>}
+          {/* One status line that is always there, so its text can change without moving anything. */}
+          <p className={`mt-3 min-h-4 text-xs ${metarA?.state === "error" || metarB?.state === "error" ? "text-rose-300" : "text-slate-400"}`}>
+            {metarA?.state === "error" || metarB?.state === "error"
+              ? t.compare.weatherError
+              : !metarA || !metarB
+                ? t.compare.loading
+                : " "}
+          </p>
           <p className="mt-3 text-xs text-slate-400">{t.compare.note}</p>
         </section>
       )}
@@ -252,7 +257,10 @@ export function CompareView({ a, b }: { a: Airport | null; b: Airport | null }) 
               <p className="mt-2 text-xs text-slate-400">{t.compare.forecast.note}</p>
             </>
           ) : (
-            <p className="mt-2 text-sm text-slate-400">{outlookPending ? t.compare.loading : t.compare.forecast.unavailable}</p>
+            // Roughly the chart's shape, so the page doesn't grow when it arrives.
+            <p className="mt-2 flex aspect-[5/2] items-center justify-center text-sm text-slate-400">
+              {outlookPending ? t.compare.loading : t.compare.forecast.unavailable}
+            </p>
           )}
         </section>
       )}
