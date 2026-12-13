@@ -82,6 +82,28 @@ export async function captureClipboard(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __copied?: string }).__copied ?? "");
 }
 
+/** Mock a TAF that keeps the wind of the mocked METAR (240/12) for 30 hours. */
+export async function mockSteadyTaf(page: Page) {
+  const from = Math.floor(Date.now() / 3_600_000) * 3600;
+  await page.route("**/api/taf/*", (route) => {
+    const icao = route.request().url().split("/").pop()!.toUpperCase();
+    return route.fulfill({
+      json: {
+        taf: {
+          icao,
+          raw: `TAF ${icao} 24012KT CAVOK`,
+          issuedAt: new Date(from * 1000).toISOString(),
+          validFrom: from,
+          validTo: from + 30 * 3600,
+          groups: [
+            { change: "BASE", from, to: from + 30 * 3600, becomingEnd: null, probability: null, windDir: 240, windSpeedKt: 12, windGustKt: null },
+          ],
+        },
+      },
+    });
+  });
+}
+
 /**
  * Open an airport page and wait until it is hydrated: the wind history is
  * fetched on the client, so once it shows, inputs keep what the test sets.

@@ -2,7 +2,7 @@
  * Hour-by-hour runway capacity from the TAF runway forecast: each hour's
  * runway direction and headwind go through the capacity model.
  */
-import { defaultRoles, FLEET_PRESETS, runwayServers, saturationCapacity, type FleetMix } from "./capacity";
+import { averageDelay, defaultRoles, FLEET_PRESETS, runwayServers, saturationCapacity, type FleetMix } from "./capacity";
 import type { HourForecast } from "./taf";
 import type { Airport } from "./types";
 
@@ -58,5 +58,59 @@ export function capacityForecast(
       change,
       risk: h.temporary?.differs ?? false,
     };
+  });
+}
+
+export type DelayLevel = "low" | "moderate" | "severe";
+
+/** Same thresholds as the capacity panel: under 4 min is low, under 10 min moderate. */
+export function delayLevel(minutes: number): DelayLevel {
+  return minutes < 4 ? "low" : minutes < 10 ? "moderate" : "severe";
+}
+
+export interface HourDelay {
+  time: number;
+  /** Average delay in minutes if the given demand continued; null when no runway is within limits. */
+  delayMin: number | null;
+  level: DelayLevel | null;
+  change: boolean;
+  active: string[];
+}
+
+/**
+ * Expected delay per forecast hour if today's demand carried on: each hour's
+ * runways and headwind go through the queue simulation (two hours of traffic,
+ * two random seeds). In a runway-change hour the same traffic has to fit into
+ * the 45 minutes that are left, so its demand is scaled up accordingly.
+ */
+export function delayOutlook(
+  hours: readonly HourForecast[],
+  airport: Airport,
+  demand: { arrivals: number; departures: number },
+  mix: FleetMix = FLEET_PRESETS.shortHaul,
+): HourDelay[] {
+  const cache = new Map<string, number>();
+  const delayFor = (active: string[], headwind: number, scale: number) => {
+    const servers = runwayServers(airport, active);
+    const key = `${servers.map((s) => s.idents.join("/")).join(",")}|${headwind}|${scale}`;
+    let d = cache.get(key);
+    if (d === undefined) {
+      const set = { headwindKt: headwind, minRadarNm: 3, roles: defaultRoles(servers.length) };
+      d = averageDelay(demand.arrivals * scale, demand.departures * scale, mix, set, 2, [1, 2]) / 60;
+      cache.set(key, d);
+    }
+    return d;
+  };
+
+  let prevActive: string[] | null = null;
+  return hours.map((h) => {
+    const active = h.best === null ? [] : h.active;
+    const change = prevActive !== null && h.best !== null && !prevActive.includes(h.best) && prevActive.length > 0;
+    prevActive = active;
+    if (!active.length) return { time: h.time, delayMin: null, level: null, change, active };
+    const headwind = Math.round((h.headwindKt ?? 0) / 5) * 5;
+    const scale = change ? 60 / (60 - RUNWAY_CHANGE_LOSS_MIN) : 1;
+    const delayMin = Math.round(delayFor(active, headwind, scale) * 10) / 10;
+    return { time: h.time, delayMin, level: delayLevel(delayMin), change, active };
   });
 }

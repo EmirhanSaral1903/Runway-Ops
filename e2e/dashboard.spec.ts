@@ -1,4 +1,4 @@
-import { LTFJ_ARRIVAL, captureClipboard, expect, mockApis, openAirport, test } from "./fixtures";
+import { LTFJ_ARRIVAL, captureClipboard, expect, mockApis, mockSteadyTaf, openAirport, test } from "./fixtures";
 
 test("search finds an airport and opens its dashboard", async ({ mocked: page }) => {
   await page.goto("/");
@@ -144,27 +144,20 @@ test("dashboard links to the comparison and watches for go-arounds", async ({ mo
 });
 
 test("compare page charts both airports' capacity from their TAFs", async ({ mocked: page }) => {
-  // A TAF that keeps the wind of the mocked METAR (240/12) all day.
-  const from = Math.floor(Date.now() / 3_600_000) * 3600;
-  await page.route("**/api/taf/*", (route) => {
-    const icao = route.request().url().split("/").pop()!.toUpperCase();
-    route.fulfill({
-      json: {
-        taf: {
-          icao,
-          raw: `TAF ${icao} 24012KT CAVOK`,
-          issuedAt: new Date(from * 1000).toISOString(),
-          validFrom: from,
-          validTo: from + 30 * 3600,
-          groups: [
-            { change: "BASE", from, to: from + 30 * 3600, becomingEnd: null, probability: null, windDir: 240, windSpeedKt: 12, windGustKt: null },
-          ],
-        },
-      },
-    });
-  });
+  await mockSteadyTaf(page);
   await page.goto("/compare?a=LTFM&b=LTFJ");
   const outlook = page.getByTestId("compare-forecast");
   await expect(outlook).toContainText(/Lowest: LTFM \d+\/h at \d\dZ, LTFJ \d+\/h at \d\dZ/);
   await expect(outlook.locator("svg polyline[stroke='#f97316']")).toHaveCount(1);
+});
+
+test("the runway forecast shows a delay outlook from live demand", async ({ page }) => {
+  await mockApis(page, [LTFJ_ARRIVAL]);
+  await mockSteadyTaf(page);
+  await openAirport(page, "/airport/LTFJ");
+  const outlook = page.getByTestId("delay-outlook");
+  // One aircraft on a 4 NM final is light demand: delays stay low all day.
+  await expect(outlook).toContainText(/Demand from live traffic: ≈ \d+ arrivals/);
+  await expect(outlook).toContainText("Delays stay low");
+  await expect(outlook.getByRole("listitem")).toHaveCount(30);
 });

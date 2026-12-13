@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capacityForecast, RUNWAY_CHANGE_LOSS_MIN } from "./capacityForecast";
+import { capacityForecast, delayLevel, delayOutlook, RUNWAY_CHANGE_LOSS_MIN } from "./capacityForecast";
 import { fromLocalMeters } from "./geo";
 import type { HourForecast } from "./taf";
 import type { Airport } from "./types";
@@ -77,5 +77,45 @@ describe("capacityForecast", () => {
   it("drops capacity in a strong headwind", () => {
     const [calm, windy] = capacityForecast([hour(0, "27L", west, 0), hour(1, "27L", west, 30)], airport);
     expect(windy.capacity).toBeLessThan(calm.capacity);
+  });
+});
+
+describe("delayOutlook", () => {
+  const two = ["27L", "27R"];
+
+  it("keeps delays low when demand is well below capacity", () => {
+    const out = delayOutlook([hour(0, "27R", two, 10), hour(1, "27R", two, 10)], airport, { arrivals: 20, departures: 20 });
+    expect(out.every((h) => h.level === "low")).toBe(true);
+  });
+
+  it("grows with demand", () => {
+    const hours = [hour(0, "27R", two, 10)];
+    const light = delayOutlook(hours, airport, { arrivals: 20, departures: 20 })[0].delayMin!;
+    const heavy = delayOutlook(hours, airport, { arrivals: 40, departures: 40 })[0].delayMin!;
+    expect(heavy).toBeGreaterThan(light);
+  });
+
+  it("adds delay in a runway-change hour", () => {
+    const out = delayOutlook(
+      [hour(0, "27R", two, 10), hour(1, "09L", ["09L", "09R"], 10), hour(2, "09L", ["09L", "09R"], 10)],
+      airport,
+      { arrivals: 35, departures: 35 },
+    );
+    expect(out[1].change).toBe(true);
+    expect(out[1].delayMin!).toBeGreaterThan(out[2].delayMin!);
+  });
+
+  it("has no delay figure when no runway is within limits", () => {
+    const out = delayOutlook([hour(0, null, [], 0)], airport, { arrivals: 20, departures: 20 });
+    expect(out[0].delayMin).toBeNull();
+    expect(out[0].level).toBeNull();
+  });
+});
+
+describe("delayLevel", () => {
+  it("uses the capacity panel's thresholds", () => {
+    expect(delayLevel(3.9)).toBe("low");
+    expect(delayLevel(4)).toBe("moderate");
+    expect(delayLevel(10)).toBe("severe");
   });
 });

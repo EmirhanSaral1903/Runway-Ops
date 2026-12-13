@@ -434,7 +434,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         </div>
 
         <div className="lg:col-span-3">
-          <ForecastPanel airport={airport} activeIdents={activeIdents} />
+          <ForecastPanel airport={airport} activeIdents={activeIdents} demand={liveDemand} />
         </div>
 
         <div className="lg:col-span-3">

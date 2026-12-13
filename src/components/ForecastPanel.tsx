@@ -4,14 +4,26 @@ import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
 import { runwayForecast, type HourForecast, type Taf, type Wind } from "@/lib/taf";
 import type { Airport } from "@/lib/types";
-import { capacityForecast, RUNWAY_CHANGE_LOSS_MIN } from "@/lib/capacityForecast";
+import { capacityForecast, delayOutlook, RUNWAY_CHANGE_LOSS_MIN, type DelayLevel, type HourDelay } from "@/lib/capacityForecast";
 import { LineChart } from "./LineChart";
 
 interface Props {
   airport: Airport;
   /** Runway ends in use now (recommended end first). */
   activeIdents: readonly string[];
+  /** Current demand estimated from live ADS-B traffic, for the delay outlook. */
+  demand?: { arrivals: number; departures: number; observedMin: number } | null;
 }
+
+/** Departures need a while of watching before their rate means anything. */
+const MIN_DEPARTURE_WATCH_MIN = 10;
+
+const DELAY_TONE: Record<DelayLevel | "none", string> = {
+  low: "border-emerald-500/40 bg-emerald-500/10 text-emerald-200",
+  moderate: "border-amber-500/40 bg-amber-500/10 text-amber-200",
+  severe: "border-rose-500/40 bg-rose-500/15 text-rose-200",
+  none: "border-slate-700 bg-slate-800/60 text-slate-400",
+};
 
 const REFRESH_MS = 30 * 60 * 1000;
 
@@ -31,7 +43,7 @@ function windText(w: Wind | null, calm: string) {
   return `${dir}/${w.speedKt}${w.gustKt ? `G${w.gustKt}` : ""}`;
 }
 
-export function ForecastPanel({ airport, activeIdents }: Props) {
+export function ForecastPanel({ airport, activeIdents, demand = null }: Props) {
   const { t, format, locale } = useI18n();
   const f = t.forecast;
   const [data, setData] = useState<{ taf: Taf | null; now: number } | null>(null);
@@ -68,6 +80,22 @@ export function ForecastPanel({ airport, activeIdents }: Props) {
     () => (forecast ? capacityForecast(forecast.hours, airport) : null),
     [forecast, airport],
   );
+  // Until departures have been watched long enough, assume as many as arrivals.
+  const demandArr = demand?.arrivals ?? null;
+  const demandDep = demand ? (demand.observedMin >= MIN_DEPARTURE_WATCH_MIN ? demand.departures : demand.arrivals) : null;
+  const delays = useMemo(
+    () =>
+      forecast && demandArr !== null && demandDep !== null
+        ? delayOutlook(forecast.hours, airport, { arrivals: demandArr, departures: demandDep })
+        : null,
+    [forecast, airport, demandArr, demandDep],
+  );
+  const worst = delays?.reduce<HourDelay | null>((w, h) => {
+    if (h.delayMin === null) return w;
+    return !w || h.delayMin > (w.delayMin ?? 0) ? h : w;
+  }, null);
+  const noRunwayHour = delays?.find((h) => h.delayMin === null);
+
   const lowest = capacity?.reduce<(typeof capacity)[number] | null>(
     (low, h) => (!low || h.capacity < low.capacity ? h : low),
     null,
@@ -189,6 +217,42 @@ export function ForecastPanel({ airport, activeIdents }: Props) {
               <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
                 {format(f.capacity.note, { loss: RUNWAY_CHANGE_LOSS_MIN })}
               </p>
+            </figure>
+          )}
+
+          {delays && demandArr !== null && demandDep !== null && (
+            <figure className="mt-6" data-testid="delay-outlook">
+              <figcaption className="mb-1 text-sm font-medium text-slate-300">{f.delay.title}</figcaption>
+              <p className="mb-2 text-xs text-slate-400">
+                {format(f.delay.demand, { arr: demandArr, dep: demandDep })}
+                {demand && demand.observedMin < MIN_DEPARTURE_WATCH_MIN ? ` ${f.delay.assumed}` : ""}
+              </p>
+              <p className="mb-2 text-sm text-slate-200">
+                {worst && worst.level !== "low"
+                  ? format(f.delay.worst, {
+                      min: Math.round(worst.delayMin ?? 0),
+                      time: hourUtc(worst.time),
+                      runways: worst.active.join(" / "),
+                    }) + (worst.change ? ` ${f.capacity.duringChange}` : "")
+                  : f.delay.allLow}
+                {noRunwayHour ? ` ${format(f.delay.noRunway, { time: hourUtc(noRunwayHour.time) })}` : ""}
+              </p>
+              <div className="-mx-5 overflow-x-auto px-5 pb-2">
+                <ol className="flex min-w-max gap-1.5">
+                  {delays.map((h) => (
+                    <li
+                      key={h.time}
+                      title={h.active.join(" / ") || f.noRunway}
+                      className={`flex w-16 flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 ${DELAY_TONE[h.level ?? "none"]}`}
+                    >
+                      <span className="font-mono text-[11px] opacity-80">{hourUtc(h.time)}</span>
+                      <span className="font-mono text-sm font-bold">{h.delayMin === null ? "—" : h.delayMin < 1 ? "<1" : `${Math.round(h.delayMin)}`}</span>
+                      <span className="text-[10px] opacity-80">{h.delayMin === null ? f.noRunway : f.delay.unit}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{format(f.delay.note, { loss: RUNWAY_CHANGE_LOSS_MIN })}</p>
             </figure>
           )}
 
