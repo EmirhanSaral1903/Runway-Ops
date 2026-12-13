@@ -161,3 +161,16 @@ test("the runway forecast shows a delay outlook from live demand", async ({ page
   await expect(outlook).toContainText("Delays stay low");
   await expect(outlook.getByRole("listitem")).toHaveCount(30);
 });
+
+test("the public API documents itself and rejects bad codes", async ({ mocked: page, request }) => {
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "API" }).click();
+  await expect(page).toHaveURL(/\/developers$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Public API");
+  await expect(page.getByText("/api/v1/runway/{icao}")).toBeVisible();
+
+  const unknown = await request.get("/api/v1/runway/ZZZZ");
+  expect(unknown.status()).toBe(404);
+  expect(unknown.headers()["access-control-allow-origin"]).toBe("*");
+  expect((await request.get("/api/v1/runway/ab")).status()).toBe(400);
+});
