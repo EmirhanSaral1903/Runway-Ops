@@ -1,7 +1,7 @@
 # Runway Ops
 
 [![CI](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml/badge.svg)](https://github.com/EmirhanSaral1903/Runway-Ops/actions/workflows/ci.yml)
-![Unit tests](https://img.shields.io/badge/unit%20tests-140-brightgreen)
+![Unit tests](https://img.shields.io/badge/unit%20tests-144-brightgreen)
 ![E2E tests](https://img.shields.io/badge/e2e%20tests-Playwright-2EAD33)
 ![Lighthouse accessibility](https://img.shields.io/badge/Lighthouse%20a11y-100-brightgreen)
 
@@ -83,6 +83,12 @@ Mass isn't broadcast over ADS-B, so it starts at a typical value.
 ![Live traffic at Istanbul: aircraft classified by runway, compared with the wind-based recommendation](docs/screenshots/guide-3-traffic.png)
 
 **Arrival sequence** puts inbound aircraft in their estimated landing order, with each one's ICAO wake category (Light, Medium, Heavy, Super), its time to touchdown, and the gap to the aircraft ahead. Each gap is compared with the spacing the follower needs: the wake minimum or 3 NM radar separation. Pairs that are closer are highlighted, since controllers will have to slow them down or extend their path. Only aircraft within 25 NM are visible, so the list covers roughly the next 10–15 minutes.
+
+![Arrival sequence at Heathrow: landing order, wake categories and the gap to the aircraft ahead](docs/screenshots/guide-3b-sequence.png)
+
+**Quiet hour? Use the demo.** Live traffic depends on the time of day: at night even Heathrow is almost empty. The [demo](https://runway-ops-nu.vercel.app/airport/EGLL?demo=1) (`/airport/EGLL?demo=1`, also linked from the home page and from quiet airports) replays ten minutes of a busy evening at Heathrow in a loop. The METAR and TAF from the same moment come with it, so every panel works as if it were live. A purple banner marks the demo, and one click returns to live data.
+
+![Demo mode: the recorded busy hour at Heathrow, marked by a banner](docs/screenshots/guide-3c-demo.png)
 
 ### 4. Check the runway analysis
 
@@ -251,6 +257,8 @@ An **OpenAPI 3.1 description** is at [`/api/v1/openapi.json`](https://runway-ops
 
 To show the runway in use on another site, embed the **runway card**: `<iframe src="https://runway-ops-nu.vercel.app/embed/LTFM?lang=en&theme=dark" width="320" height="200" style="border:0"></iframe>`. It shows the runways in use, wind, capacity and the next forecast change. It takes `lang`, `units` and `theme` options, uses no JavaScript and reloads every 5 minutes.
 
+![The embeddable runway card in dark and light themes, with its iframe snippet](docs/screenshots/guide-9b-embed.png)
+
 ![The API documentation page: endpoint, fields, an example response and a JavaScript snippet](docs/screenshots/guide-9-api.png)
 
 ---
@@ -282,6 +290,7 @@ To show the runway in use on another site, embed the **runway card**: `<iframe s
   - go-around detection
   - arrival sequence with wake-category spacing
 - **Runway change alerts:** browser notifications before a forecast runway change.
+- **Demo mode:** a recorded busy hour at Heathrow, replayed with its weather, for visitors at quiet times.
 - **Take-off & landing calculator:**
   - 10 aircraft types; mass, runway, runway condition, temperature, QNH and wind as inputs
   - required vs. available distance, V-speeds and density altitude
@@ -302,8 +311,8 @@ To show the runway in use on another site, embed the **runway card**: `<iframe s
 - **Public JSON API** (`/api/v1/runway/{icao}`) with a documentation page, an OpenAPI 3.1 description and an embeddable runway card.
 - **English / Turkish** throughout, with metres or feet and knots or km/h.
 - **Tested & automated:**
-  - 140 unit tests (Vitest) for the domain logic
-  - 21 end-to-end tests (Playwright) with mocked weather and traffic
+  - 144 unit tests (Vitest) for the domain logic
+  - 23 end-to-end tests (Playwright) with mocked weather and traffic
   - Lighthouse CI on every push
   - GitHub Actions runs lint → typecheck → unit tests → build → end-to-end tests → Lighthouse; deployed on Vercel
 
@@ -562,7 +571,20 @@ The four modules were built separately. This step makes them work as one system.
   - Country names come from `Intl.DisplayNames` in English and Turkish, so no country list has to be maintained. A country search lists its large airports, those with more and longer runways first.
 - **Tests:** 17 more unit tests (sequence, embed, OpenAPI, alerts, search) and 2 more end-to-end tests (wake spacing in the sequence, alerts with a fixed clock). The API test now also covers the embed and OpenAPI endpoints.
 
-> **Finding:** the first version of the sequence looked 30 minutes ahead, but traffic is only fetched within 25 NM: about 7 minutes at approach speeds, plus vectoring. Dubai showed just three arrivals "in the next 30 minutes". The window is now 15 minutes, and the panel says the radius limits what it can see.
+> **Finding (sequence):** the first version of the sequence looked 30 minutes ahead, but traffic is only fetched within 25 NM: about 7 minutes at approach speeds, plus vectoring. Dubai showed just three arrivals "in the next 30 minutes". The window is now 15 minutes, and the panel says the radius limits what it can see.
+
+
+### Step 18 — A demo mode with a recorded busy hour
+
+- **Why:** live traffic is the heart of the dashboard, but it depends on the hour. Late at night even Heathrow is nearly empty, and the traffic, sequence, delay and go-around panels look bare.
+- **Recording** (`scripts/record-demo.mjs`): ten minutes of Heathrow on a December evening, one ADS-B frame every 15 seconds with about 50 aircraft each, plus the METAR and TAF of that moment. Coordinates are rounded to 5 decimals to keep the file small.
+- **Replay** (`src/lib/demo.ts`, `/api/demo/[icao]/[kind]`):
+  - The demo endpoints return the same shapes as the live ones, so the dashboard only swaps the URL; no model changes.
+  - Frames follow the wall clock and loop. Aircraft ids carry the loop number, so the jump back to the start isn't read as a go-around or a doubled track.
+  - The TAF is moved forward by whole hours, so the forecast starts now and its hours stay on the hour. The METAR stays as recorded, so its time matches its raw text and the date in the banner.
+- **Way in:** `?demo=1`, a link on the home page and on Heathrow's dashboard, and a hint on any airport with fewer than 10 aircraft in range. A banner marks the demo, and one link returns to live data.
+- **Screenshots and GIF:** the traffic screenshots and the demo GIF now use the recording, so they look the same whenever they are retaken.
+- **Tests:** 4 unit tests (frame stepping and looping, weather shift) and 2 end-to-end tests (the demo from the home page and back, the hint at a quiet airport).
 
 ---
 
@@ -702,6 +724,7 @@ src/lib/
   openapi.ts                OpenAPI 3.1 description of the public API
   alerts.ts                 runway-change alert timing and preference
   cityAliases.ts            other city names, metro codes and country aliases for search
+  demo.ts                   demo mode: replaying a recorded busy hour (frames, shifted METAR/TAF)
   og/card.tsx               shared parts of the social preview images
 src/components/             dashboard, map, diagram, traffic, runway table, performance & capacity panels, SVG charts
 src/app/
@@ -765,6 +788,7 @@ npm run dev          # http://localhost:3000
 - [x] Embeddable runway card and OpenAPI description
 - [x] Runway change alerts
 - [x] Search by Turkish city names, metro codes and countries
+- [x] Demo mode with a recorded busy hour
 - [ ] Runway closures from real NOTAMs
 - [ ] Track how often the recommended runway matches the runway actually used
 
@@ -796,6 +820,7 @@ npm run dev          # http://localhost:3000
 8. **Herkese açık API:** `/api/v1/runway/{icao}` adresinden aynı bilgileri JSON olarak verir; anahtar gerekmez ([dokümantasyon](https://runway-ops-nu.vercel.app/developers)). OpenAPI 3.1 tanımı `/api/v1/openapi.json` adresindedir. `/embed/{icao}` ise başka sitelere iframe ile eklenebilen küçük bir pist kartı verir.
 9. **Varış sırası:** Gelen uçakları tahmini iniş sırasına koyar. Her uçağın iz türbülansı kategorisini ve öndekiyle arasındaki süreyi gösterir. Gerekli aralıktan yakın olan çiftleri işaretler.
 10. **Pist değişikliği bildirimi:** Sayfa açıkken, tahmindeki bir pist değişikliğinden 30 dakika önce ve rüzgar kullanılan pisti değiştirdiğinde tarayıcı bildirimi gönderir.
+11. **Demo modu:** Gece gibi sakin saatlerde trafik panelleri boş kalabilir. [`/airport/EGLL?demo=1`](https://runway-ops-nu.vercel.app/airport/EGLL?demo=1) adresi, Heathrow'da kaydedilmiş yoğun bir akşamın 10 dakikasını METAR ve TAF'ıyla birlikte döngü hâlinde oynatır. Bağlantısı ana sayfada ve trafiği az olan havalimanlarında da var.
 
 **Siteyi kullanma:**
 
@@ -828,6 +853,7 @@ npm run dev          # http://localhost:3000
 15. Masaüstünde haritanın ilk etkileşimde yüklenmesi (Lighthouse ~63 → 98–99) ve karşılaştırmaya 24 saatlik kapasite grafiği
 16. Gecikme görünümü, telefon Lighthouse ölçümü, herkese açık API ve birim seçimi
 17. Varış sırası, gömülebilir pist kartı, OpenAPI tanımı, pist değişikliği bildirimi ve Türkçe şehir ve ülke adlarıyla arama
+18. Kayıtlı yoğun saatle demo modu, yeni ekran görüntüleri ve demo GIF'i, vaka çalışmasına sonuç bölümü
 
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 

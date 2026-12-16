@@ -63,8 +63,8 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 - **Rendering:** Next.js 16 App Router with Cache Components. Popular airports are prerendered, and weather is cached on the server (`"use cache"`).
 - **Shared links without losing prerendering:** reading the query string with `useSearchParams` would have made the whole dashboard client-rendered. Instead it is read after hydration with `useSyncExternalStore`, and only the two affected panels are remounted.
 - **Testing:**
-  - 140 unit tests cover the domain logic.
-  - 21 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison, the arrival sequence, runway change alerts, the public API and the phone layout.
+  - 144 unit tests cover the domain logic.
+  - 23 Playwright end-to-end tests use mocked weather and traffic, so they are deterministic. They cover search, language, the calculator, shared links, copy link, aircraft → performance, wind history, runway closures, the airport comparison, the arrival sequence, runway change alerts, the public API, the demo mode and the phone layout.
 - **Quality gates:** every push runs lint, typecheck, unit tests, build, end-to-end tests and **Lighthouse CI**.
 - **Bilingual UI:** the Turkish dictionary is type-checked against the English one, so a missing translation is a compile error.
 
@@ -75,6 +75,7 @@ Each model is a pure TypeScript module with unit tests, kept separate from React
 3. **Unreliable upstream services.** The ADS-B providers sometimes time out from cloud servers, and my own ISP blocks one of them. The client therefore has a fallback provider, short failure caching and automatic retry; errors are returned, not thrown.
 4. **Measure before optimising.** When the desktop score fell to about 80, the obvious suspect was the once-a-second aircraft redraw. Blocking the map chunk in Lighthouse showed the real cost was starting MapLibre at all (TBT 2.4 s → 0.6 s). Loading the map on the first user interaction brought the score to 98–99 locally and 100 on CI, once a layout shift in the weather card was fixed too.
 5. **A surprising performance bottleneck.** Lighthouse reported a mobile LCP of 6.7 s on the airport page. The "largest contentful paint" turned out to be the **map's attribution text**, painted late after MapLibre loaded. Rendering the attribution with the page took LCP down to **0.8 s**, and the mobile performance score went from 49 to 72.
+6. **Live data has quiet hours.** Everything on the traffic side depends on what is in the air at that moment. Late at night Heathrow has almost nothing, so the arrival sequence, delay outlook and go-arounds all look empty. A visitor who arrives then sees the weakest version of the project. Ten minutes of a busy evening at Heathrow, recorded with its METAR and TAF and replayed through the same endpoints, fixed that without touching the models. Aircraft ids are renewed on every loop, so the jump back to the start isn't mistaken for a go-around.
 
 ## Results
 
@@ -99,10 +100,27 @@ Since the first version of this case study, several of these have shipped:
 - a side-by-side airport comparison, with a 24-hour capacity outlook
 - a delay outlook from live demand
 - a public JSON API and a choice of units
+- an arrival sequence with wake-turbulence spacing
+- an embeddable runway card and an OpenAPI description
+- runway change alerts in the browser
+- search by Turkish city names, metro codes and countries
+- a demo mode that replays a recorded busy hour
 
-Still to do:
+Still to do, both needing a hosted database or an API key:
 
 - **Measure the model against reality:** record, every few minutes, the runway the model recommends and the runway ADS-B shows in use, and publish how often they agree.
+- **Runway closures from real NOTAMs** instead of the manual closure scenario.
+
+## Conclusion
+
+Runway Ops started as a question: which runway will an airport use, and why? The answer turned out to need most of an airport's operational picture: wind components, ADS-B traffic, aircraft performance, queueing under wake separation and the terminal forecast. Each piece is simplified, but they are connected, so one change of wind shows up everywhere it would in reality.
+
+What I take from it:
+
+- **Domain models need checking against the world, not only against tests.** The capacity model passed its tests while being wrong. Comparing runway use with real traffic found more problems than any unit test.
+- **Small, pure functions pay off.** The API, the embeddable card, the comparison page and the delay outlook were each quick to add, because the logic already lived in tested functions without UI.
+- **Performance work starts with a measurement.** Both large wins, the map facade and the LCP fix, came from questioning the obvious suspect.
+- **Show the project at its best by design.** Live data is the point of the project but also its risk. The demo mode makes sure a visitor at any hour sees what it can do.
 
 ---
 

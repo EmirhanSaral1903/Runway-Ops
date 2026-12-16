@@ -63,8 +63,8 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 - **Sayfa üretimi:** Next.js 16 App Router ve Cache Components. Popüler havalimanları önceden üretilir; hava durumu sunucuda önbelleğe alınır (`"use cache"`).
 - **Önceden üretimi bozmadan paylaşım bağlantısı:** sorgu metnini `useSearchParams` ile okumak tüm paneli tarayıcıda üretilmeye zorlardı. Bunun yerine sayfa açıldıktan sonra `useSyncExternalStore` ile okunuyor ve yalnızca ilgili iki panel yeniden kuruluyor.
 - **Testler:**
-  - 140 birim testi alan mantığını kapsar.
-  - 21 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma, varış sırası, pist değişikliği bildirimi, herkese açık API ve telefon düzenini kapsar.
+  - 144 birim testi alan mantığını kapsar.
+  - 23 Playwright uçtan uca testi sahte hava durumu ve trafik verisiyle çalışır, bu yüzden sonuçları değişmez. Arama, dil, hesaplayıcı, paylaşılan bağlantı, bağlantı kopyalama, uçaktan performansa geçiş, rüzgar geçmişi, pist kapatma, havalimanı karşılaştırma, varış sırası, pist değişikliği bildirimi, herkese açık API, demo modu ve telefon düzenini kapsar.
 - **Kalite kontrolleri:** her gönderimde lint, tip kontrolü, birim testleri, derleme, uçtan uca testler ve **Lighthouse CI** çalışır.
 - **İki dilli arayüz:** Türkçe sözlük İngilizce sözlüğe göre tip denetiminden geçer; eksik çeviri derleme hatası verir.
 
@@ -75,6 +75,7 @@ Her model, React'ten ayrı, birim testleri olan saf bir TypeScript modülüdür:
 3. **Güvenilmez dış servisler.** ADS-B sağlayıcıları bulut sunucularından zaman zaman zaman aşımına uğruyor; kendi internet sağlayıcım da birini engelliyor. Bu yüzden yedek sağlayıcı, kısa süreli hata önbelleği ve otomatik yeniden deneme eklendi; hatalar fırlatılmak yerine döndürülüyor.
 4. **Optimize etmeden önce ölç.** Masaüstü puanı 80'e düştüğünde ilk şüpheli, uçakların saniyede bir yeniden çizilmesiydi. Lighthouse'ta harita kodunu engellemek, asıl yükün MapLibre'yi başlatmak olduğunu gösterdi (TBT 2,4 s → 0,6 s). Haritayı ilk kullanıcı etkileşiminde yüklemek puanı yerelde 98–99'a, hava durumu kartındaki bir kayma da düzeltilince CI'da 100'e çıkardı.
 5. **Şaşırtıcı bir performans darboğazı.** Lighthouse, havalimanı sayfasında mobil LCP'yi 6,7 s ölçtü. "En büyük içerik boyaması" **haritanın telif yazısı** çıktı; MapLibre yüklendikten sonra geç çiziliyordu. Telif yazısını sayfayla birlikte çizmek LCP'yi **0,8 s**'ye indirdi; mobil performans puanı 49'dan 72'ye çıktı.
+6. **Canlı verinin sessiz saatleri vardır.** Trafikle ilgili her şey o anda havada ne olduğuna bağlı. Gece geç saatte Heathrow'da neredeyse hiç uçak yok; varış sırası, gecikme görünümü ve pas geçme paneli boş görünüyor. O saatte gelen biri projenin en zayıf hâlini görüyor. Heathrow'dan yoğun bir akşamın 10 dakikası METAR ve TAF'ıyla birlikte kaydedildi ve aynı uç noktalardan oynatılıyor. Böylece modellere dokunmadan sorun çözüldü. Uçak kimlikleri her döngüde yenileniyor; böylece kaydın başına dönüş pas geçme sanılmıyor.
 
 ## Sonuçlar
 
@@ -99,10 +100,27 @@ Bu vaka çalışmasının ilk sürümünden bu yana şunlar eklendi:
 - iki havalimanını yan yana karşılaştırma ve 24 saatlik kapasite görünümü
 - canlı talepten gecikme görünümü
 - herkese açık JSON API ve birim seçimi
+- iz türbülansı aralıklarıyla varış sırası
+- gömülebilir pist kartı ve OpenAPI tanımı
+- tarayıcıda pist değişikliği bildirimi
+- Türkçe şehir adları, metropol kodları ve ülke adlarıyla arama
+- kayıtlı bir yoğun saati oynatan demo modu
 
-Sırada:
+Sırada (ikisi de barındırılan bir veritabanı ya da API anahtarı gerektiriyor):
 
 - **Modeli gerçekle ölçmek:** birkaç dakikada bir modelin önerdiği pisti ve ADS-B'de gerçekte kullanılan pisti kaydetmek, ne sıklıkla örtüştüğünü yayımlamak.
+- **Gerçek NOTAM'lardan pist kapanışları:** elle kurulan kapatma senaryosunun yerine.
+
+## Sonuç
+
+Runway Ops bir soruyla başladı: bir havalimanı hangi pisti kullanacak ve neden? Cevap, bir havalimanının operasyon tablosunun büyük kısmını gerektirdi: rüzgar bileşenleri, ADS-B trafiği, uçak performansı, iz türbülansı ayrımıyla kuyruklar ve meydan tahmini. Her parça basitleştirilmiş, ama birbirine bağlı. Bu yüzden rüzgardaki tek bir değişiklik, gerçekte etkileyeceği her yerde görünüyor.
+
+Bu projeden çıkardıklarım:
+
+- **Alan modelleri yalnızca testlerle değil, gerçek dünyayla da sınanmalı.** Kapasite modeli yanlışken testlerini geçiyordu. Pist kullanımını gerçek trafikle karşılaştırmak, herhangi bir birim testinden daha çok sorun buldu.
+- **Küçük ve saf fonksiyonlar karşılığını verir.** API, gömülebilir kart, karşılaştırma sayfası ve gecikme görünümü hızlıca eklendi, çünkü mantık zaten arayüzden bağımsız ve test edilmiş fonksiyonlardaydı.
+- **Performans çalışması ölçümle başlar.** İki büyük kazanç da (harita cephesi ve LCP düzeltmesi) ilk akla gelen şüpheliyi sorgulamaktan geldi.
+- **Projeyi en iyi hâliyle göstermeyi tasarla.** Canlı veri projenin amacı ama aynı zamanda riski. Demo modu, ziyaretçinin hangi saatte gelirse gelsin projenin neler yapabildiğini görmesini sağlıyor.
 
 ---
 
