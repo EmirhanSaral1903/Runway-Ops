@@ -361,6 +361,15 @@ const en = {
     updated: "Updated {time}",
     open: "Open dashboard",
   },
+  demo: {
+    label: "Demo",
+    banner: "Traffic recorded at {name} on {date}, replayed in a {min}-minute loop. Weather and forecast are from the same moment; the 24-hour history is live.",
+    exit: "Back to live data",
+    enter: "▶ Watch a recorded busy hour here",
+    quiet: "Quiet here right now?",
+    quietLink: "Watch a recorded busy hour at Heathrow →",
+    home: "▶ No time to find a busy airport? Watch a recorded busy hour at Heathrow",
+  },
   share: {
     copy: "Copy link",
     copied: "Link copied",
@@ -761,6 +770,15 @@ const tr: Dictionary = {
     noForecast: "TAF yok",
     updated: "Güncellendi {time}",
     open: "Paneli aç",
+  },
+  demo: {
+    label: "Demo",
+    banner: "{name} trafiği {date} tarihinde kaydedildi ve {min} dakikalık bir döngüde oynatılıyor. Hava durumu ve tahmin aynı ana ait; 24 saatlik geçmiş canlı.",
+    exit: "Canlı veriye dön",
+    enter: "▶ Burada kayıtlı bir yoğun saati izle",
+    quiet: "Şu an burası sakin mi?",
+    quietLink: "Heathrow'da kayıtlı bir yoğun saati izle →",
+    home: "▶ Yoğun bir havalimanı aramakla uğraşma: Heathrow'da kayıtlı bir yoğun saati izle",
   },
   share: {
     copy: "Bağlantıyı kopyala",

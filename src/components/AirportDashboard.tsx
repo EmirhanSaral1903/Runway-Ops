@@ -21,6 +21,7 @@ import { WeatherCard } from "./WeatherCard";
 import { TrafficPanel } from "./TrafficPanel";
 import { ArrivalSequence } from "./ArrivalSequence";
 import { arrivalSequence } from "@/lib/sequence";
+import { DEMO_INFO, isDemoAirport } from "@/lib/demo";
 import { PerformancePanel, type PerformanceRequest } from "./PerformancePanel";
 import { matchAircraftType } from "@/lib/aircraft";
 import { parseScenario } from "@/lib/scenario";
@@ -76,7 +77,7 @@ interface TrafficData {
 }
 
 /** Poll live ADS-B traffic while the tab is visible. */
-function useTraffic(airport: Airport) {
+function useTraffic(airport: Airport, demo: boolean) {
   const icao = airport.icao;
   const [data, setData] = useState<TrafficData | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -89,7 +90,7 @@ function useTraffic(airport: Airport) {
       if (document.visibilityState !== "visible") return;
       clearTimeout(retry);
       try {
-        const res = await fetch(`/api/traffic/${icao}`);
+        const res = await fetch(demo ? `/api/demo/${icao}/traffic` : `/api/traffic/${icao}`);
         if (!res.ok) throw new Error(String(res.status));
         const snapshot = (await res.json()) as TrafficSnapshot;
         if (cancelled) return;
@@ -141,7 +142,7 @@ function useTraffic(airport: Airport) {
       clearTimeout(retry);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [icao, airport]);
+  }, [icao, airport, demo]);
 
   return { ...data, state };
 }
@@ -195,6 +196,8 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
     return () => events.forEach((e) => window.removeEventListener(e, load));
   }, [screen, mapRequested]);
   const scenario = useMemo(() => parseScenario(search), [search]);
+  // Recorded traffic and weather instead of live data (?demo=1).
+  const demo = isDemoAirport(airport.icao) && new URLSearchParams(search).get("demo") === "1";
   // The hash (#performance / #capacity) is applied before the dashboard has
   // rendered on the client, so scroll to the shared panel once it is there.
   // Panels above it (forecast, traffic) load later and push it down, so keep
@@ -221,7 +224,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const res = await fetch(`/api/metar/${airport.icao}`);
+      const res = await fetch(demo ? `/api/demo/${airport.icao}/metar` : `/api/metar/${airport.icao}`);
       if (!res.ok) throw new Error(String(res.status));
       const json = (await res.json()) as { metar: Metar | null };
       setMetar(json.metar);
@@ -229,7 +232,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
     } catch {
       setState("error");
     }
-  }, [airport.icao]);
+  }, [airport.icao, demo]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -259,7 +262,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
     [hasWind, analysis.active],
   );
 
-  const traffic = useTraffic(airport);
+  const traffic = useTraffic(airport, demo);
   const statuses = useMemo(() => {
     const map: Record<string, AircraftStatus> = {};
     // Classify where the aircraft is now, not where its (possibly stale)
@@ -368,6 +371,16 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         </div>
       </header>
 
+      {demo && <DemoBanner icao={airport.icao} name={airport.name} />}
+      {!demo && isDemoAirport(airport.icao) && (
+        <p className="-mt-3 mb-5 text-sm">
+          {/* A full load, so the dashboard starts over with the recorded data. */}
+          <a href={`/airport/${airport.icao}?demo=1`} className="text-sky-300 underline-offset-2 hover:underline" data-testid="demo-enter">
+            {t.demo.enter}
+          </a>
+        </p>
+      )}
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-800 lg:col-span-2">
           <h2 className="sr-only">{t.map.title}</h2>
@@ -415,6 +428,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
 
         <div className="lg:col-span-3">
           <TrafficPanel
+            demoHint={!demo && !isDemoAirport(airport.icao)}
             airport={airport}
             snapshot={traffic.snapshot ?? null}
             statuses={statuses}
@@ -445,7 +459,7 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
         </div>
 
         <div className="lg:col-span-3">
-          <ForecastPanel airport={airport} activeIdents={activeIdents} demand={liveDemand} />
+          <ForecastPanel airport={airport} activeIdents={activeIdents} demand={liveDemand} demo={demo} />
         </div>
 
         <div className="lg:col-span-3">
@@ -471,6 +485,37 @@ export function AirportDashboard({ airport }: { airport: Airport }) {
           />
         </div>
       </div>
+    </div>
+  );
+}
+
+function DemoBanner({ icao, name }: { icao: string; name: string }) {
+  const { t, format, locale } = useI18n();
+  const info = DEMO_INFO[icao];
+  const date = info
+    ? new Date(info.recordedAt).toLocaleString(locale, {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+        timeZone: "UTC",
+      }) + " UTC"
+    : "";
+  return (
+    <div
+      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm text-violet-100"
+      data-testid="demo-banner"
+      role="status"
+    >
+      <p>
+        <span className="mr-2 rounded bg-violet-500/30 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider">{t.demo.label}</span>
+        {format(t.demo.banner, { name, date, min: info?.minutes ?? 10 })}
+      </p>
+      <a href={`/airport/${icao}`} className="whitespace-nowrap rounded-lg border border-violet-400/40 px-3 py-1 text-xs hover:bg-violet-500/20">
+        {t.demo.exit}
+      </a>
     </div>
   );
 }

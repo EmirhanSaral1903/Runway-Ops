@@ -208,6 +208,31 @@ test("runway change alerts notify shortly before a forecast change", async ({ pa
   expect(await page.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent)).toEqual([]);
 });
 
+test("demo mode replays a recorded busy hour at Heathrow", async ({ mocked: page }) => {
+  await page.goto("/");
+  await page.getByTestId("home-demo").click();
+  await expect(page).toHaveURL(/\/airport\/EGLL\?demo=1$/);
+
+  await expect(page.getByTestId("demo-banner")).toContainText("Traffic recorded at London Heathrow Airport");
+  // The recording is busy: dozens of aircraft and a queue of arrivals.
+  const nearby = page.getByTestId("traffic-panel").getByText(/\d+ aircraft within 25 NM/);
+  await expect(nearby).toBeVisible();
+  expect(Number((await nearby.textContent())!.match(/\d+/)![0])).toBeGreaterThan(20);
+  await expect(page.getByTestId("arrival-sequence").getByRole("row")).not.toHaveCount(0);
+  await expect(page.getByTestId("arrival-sequence")).toContainText(/\d+ inbound in the next 15 min/);
+
+  await page.getByRole("link", { name: "Back to live data" }).click();
+  await expect(page).toHaveURL(/\/airport\/EGLL$/);
+  await expect(page.getByTestId("demo-banner")).toHaveCount(0);
+  await expect(page.getByTestId("demo-enter")).toBeVisible();
+});
+
+test("a quiet airport points to the recorded busy hour", async ({ page }) => {
+  await mockApis(page, [LTFJ_ARRIVAL]);
+  await openAirport(page, "/airport/LTFJ");
+  await expect(page.getByTestId("demo-hint").getByRole("link")).toHaveAttribute("href", "/airport/EGLL?demo=1");
+});
+
 test("the runway forecast shows a delay outlook from live demand", async ({ page }) => {
   await mockApis(page, [LTFJ_ARRIVAL]);
   await mockSteadyTaf(page);

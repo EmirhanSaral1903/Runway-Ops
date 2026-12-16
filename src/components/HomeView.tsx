@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DEMO_AIRPORTS } from "@/lib/demo";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { AirportSummary } from "@/lib/types";
 import { AirportSearch } from "./AirportSearch";
@@ -35,6 +36,11 @@ export function HomeView({ featured, stats }: Props) {
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pb-20 sm:px-6">
+        <p className="mb-6 text-center text-sm">
+          <Link href={`/airport/${DEMO_AIRPORTS[0]}?demo=1`} className="text-violet-300 underline-offset-2 hover:underline" data-testid="home-demo">
+            {t.demo.home}
+          </Link>
+        </p>
         <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-400">{t.home.featured}</h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {featured.map((a) => (

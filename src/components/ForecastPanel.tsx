@@ -14,6 +14,8 @@ interface Props {
   activeIdents: readonly string[];
   /** Current demand estimated from live ADS-B traffic, for the delay outlook. */
   demand?: { arrivals: number; departures: number; observedMin: number } | null;
+  /** Use the recorded TAF of the demo mode. */
+  demo?: boolean;
 }
 
 /** Departures need a while of watching before their rate means anything. */
@@ -44,7 +46,7 @@ function windText(w: Wind | null, calm: string) {
   return `${dir}/${w.speedKt}${w.gustKt ? `G${w.gustKt}` : ""}`;
 }
 
-export function ForecastPanel({ airport, activeIdents, demand = null }: Props) {
+export function ForecastPanel({ airport, activeIdents, demand = null, demo = false }: Props) {
   const { t, format, locale } = useI18n();
   const f = t.forecast;
   const [data, setData] = useState<{ taf: Taf | null; now: number } | null>(null);
@@ -54,7 +56,7 @@ export function ForecastPanel({ airport, activeIdents, demand = null }: Props) {
     let cancelled = false;
     const load = async () => {
       try {
-        const res = await fetch(`/api/taf/${airport.icao}`);
+        const res = await fetch(demo ? `/api/demo/${airport.icao}/taf` : `/api/taf/${airport.icao}`);
         if (!res.ok) throw new Error(String(res.status));
         const json = (await res.json()) as { taf: Taf | null };
         if (cancelled) return;
@@ -70,7 +72,7 @@ export function ForecastPanel({ airport, activeIdents, demand = null }: Props) {
       cancelled = true;
       clearInterval(id);
     };
-  }, [airport.icao]);
+  }, [airport.icao, demo]);
 
   const forecast = useMemo(
     () => (data?.taf ? runwayForecast(data.taf, airport.runways, activeIdents, data.now) : null),

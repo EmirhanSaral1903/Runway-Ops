@@ -59,7 +59,10 @@ const SHOTS = [
     prepare: `setValue(document.querySelector("main input[type=search]"), "istanbul"); await sleep(2500);`,
   },
   { file: "guide-2-overview.png", path: "/airport/EHAM", locale: "en", width: 1440, height: 900, ready: "Recommended runway" },
-  { file: "guide-3-traffic.png", path: "/airport/LTFM", locale: "en", width: 1440, height: 2600, ready: "Recommended runway", clip: sectionByHeading("Live traffic") },
+  // Traffic shots use the recorded busy hour, so they look the same at any time of day.
+  { file: "guide-3-traffic.png", path: "/airport/EGLL?demo=1", locale: "en", width: 1440, height: 2600, ready: "Recommended runway", wait: 8000, clip: sectionByHeading("Live traffic") },
+  { file: "guide-3b-sequence.png", path: "/airport/EGLL?demo=1", locale: "en", width: 1440, height: 3000, ready: "Recommended runway", wait: 8000, clip: `document.querySelector("[data-testid=arrival-sequence]")` },
+  { file: "guide-3c-demo.png", path: "/airport/EGLL?demo=1", locale: "en", width: 1440, height: 900, ready: "Recommended runway", wait: 8000 },
   { file: "guide-4-runways.png", path: "/airport/LTFM", locale: "en", width: 1440, height: 2600, ready: "Recommended runway", wait: 2000, clip: sectionByHeading("Runway analysis") },
   {
     file: "guide-4b-forecast.png",
@@ -93,12 +96,12 @@ const SHOTS = [
   },
   {
     file: "guide-4e-delay-outlook.png",
-    path: "/airport/VHHH",
+    path: "/airport/EGLL?demo=1",
     locale: "en",
     width: 1440,
     height: 3800,
     ready: "Delay outlook",
-    wait: 40000,
+    wait: 20000,
     clip: `document.querySelector("[data-testid=delay-outlook]")`,
   },
   {
@@ -109,6 +112,16 @@ const SHOTS = [
     height: 1000,
     ready: "Public API",
     wait: 500,
+  },
+  {
+    file: "guide-9b-embed.png",
+    path: "/developers",
+    locale: "en",
+    width: 1280,
+    height: 2400,
+    ready: "Embeddable card",
+    wait: 4000,
+    clip: `document.querySelector("[data-testid=embed-docs]")`,
   },
   {
     file: "guide-8-compare.png",

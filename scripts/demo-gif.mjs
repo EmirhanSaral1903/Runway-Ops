@@ -1,6 +1,7 @@
 /**
  * Records the README demo GIF (docs/demo.gif) by driving the live site with
- * Playwright: search → dashboard → aircraft → performance → forecast and
+ * Playwright: search → the recorded busy hour at Heathrow (demo mode) →
+ * traffic and arrival sequence → aircraft → performance → forecast and
  * history → capacity and runway closure → share → airport comparison.
  *
  *   node scripts/demo-gif.mjs [baseUrl]
@@ -86,26 +87,34 @@ await page.waitForLoadState("networkidle");
 await snap(page, 1500);
 const search = page.getByRole("main").getByRole("combobox");
 await search.click();
-for (const ch of "istanbul") {
+// A Turkish city name finds London's airports.
+for (const ch of "londra") {
   await search.press(ch);
   await sleep(90);
   await snap(page, 110);
 }
-await page.getByRole("option", { name: /LTFM/ }).waitFor();
+await page.getByRole("option", { name: /EGLL/ }).waitFor();
 await snap(page, 1300);
 
-// 2. Dashboard: map, live traffic, weather, recommended runway.
-await page.getByRole("option", { name: /LTFM/ }).click();
-await page.waitForURL(/airport\/LTFM/);
+// 2. The recorded busy hour at Heathrow: map, traffic, weather, runway.
+await search.press("Escape");
+await page.getByTestId("home-demo").click();
+await page.waitForURL(/airport\/EGLL\?demo=1/);
+// The map loads on the first pointer movement once the page is hydrated.
+await page.waitForTimeout(2000);
+await page.mouse.move(400, 400);
+await page.mouse.move(420, 420);
 await page.waitForTimeout(7000);
 for (let i = 0; i < 4; i++) {
   await snap(page, i === 3 ? 1800 : 600);
   await sleep(1000);
 }
 
-// 3. Live traffic table, then an aircraft → performance calculator.
+// 3. Traffic table and arrival sequence, then an aircraft → performance calculator.
 await scrollTo(page, "[data-testid=traffic-panel]");
 await snap(page, 1800);
+await scrollTo(page, "[data-testid=arrival-sequence]");
+await snap(page, 2200);
 const perfButton = page.getByRole("button", { name: /^Performance/ }).first();
 const panel = page.getByTestId("performance-panel");
 if (await perfButton.count()) {
@@ -160,9 +169,7 @@ for (let v = start; v <= start + 14; v += 2) {
 await snap(page, 1800);
 
 // 5b. Close a runway and see where the traffic goes.
-// At Istanbul, closing 18/36 takes away the departure runway.
-const closures = cap.locator("button[aria-pressed]");
-const closure = (await cap.getByRole("button", { name: "18/36" }).count()) ? cap.getByRole("button", { name: "18/36" }) : closures.first();
+const closure = cap.locator("button[aria-pressed]").first();
 if (await closure.count()) {
   await closure.click();
   await sleep(1000);

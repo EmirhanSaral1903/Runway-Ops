@@ -6,6 +6,7 @@ import { distanceNm, type Aircraft, type AircraftStatus, type RunwayUseObservati
 import { STATUS_COLORS } from "@/lib/statusColors";
 import { matchAircraftType } from "@/lib/aircraft";
 import type { GoAround } from "@/lib/goaround";
+import { DEMO_AIRPORTS } from "@/lib/demo";
 
 interface Props {
   airport: Airport;
@@ -19,6 +20,8 @@ interface Props {
   goArounds?: readonly GoAround[];
   /** When traffic polling started (ms), to say how long we have been watching. */
   since?: number | null;
+  /** Offer the recorded demo when there is little traffic. */
+  demoHint?: boolean;
 }
 
 const AGREEMENT_STYLES = {
@@ -28,9 +31,12 @@ const AGREEMENT_STYLES = {
   insufficient: "border-slate-700 bg-slate-800/40 text-slate-400",
 } as const;
 
+/** Fewer aircraft than this in range counts as a quiet moment. */
+const QUIET_AIRCRAFT = 10;
+
 const ORDER: Record<AircraftStatus["kind"], number> = { rolling: 0, arrival: 1, departure: 2, ground: 3, airborne: 4 };
 
-export function TrafficPanel({ airport, snapshot, statuses, observation, state, onSelect, goArounds = [], since = null }: Props) {
+export function TrafficPanel({ airport, snapshot, statuses, observation, state, onSelect, goArounds = [], since = null, demoHint = false }: Props) {
   const { t, format, locale, spd } = useI18n();
 
   const rows = (snapshot?.aircraft ?? [])
@@ -83,6 +89,14 @@ export function TrafficPanel({ airport, snapshot, statuses, observation, state, 
 
       {state === "loading" && !snapshot && <p className="text-sm text-slate-400">{t.traffic.loading}</p>}
       {state === "error" && !snapshot && <p className="text-sm text-rose-400">{t.traffic.error}</p>}
+      {demoHint && snapshot && snapshot.aircraft.length < QUIET_AIRCRAFT && (
+        <p className="mb-4 rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-sm text-violet-100" data-testid="demo-hint">
+          {t.demo.quiet}{" "}
+          <a href={`/airport/${DEMO_AIRPORTS[0]}?demo=1`} className="font-medium text-violet-200 underline-offset-2 hover:underline">
+            {t.demo.quietLink}
+          </a>
+        </p>
+      )}
 
       {snapshot && observation && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
