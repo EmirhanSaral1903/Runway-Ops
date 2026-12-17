@@ -858,3 +858,7 @@ npm run dev          # http://localhost:3000
 Her adımın ayrıntısı ve karşılaşılan sorunlar yukarıdaki [How it was built](#how-it-was-built-step-by-step) bölümündedir.
 
 > ⚠️ Yalnızca eğitim amaçlıdır; operasyonel veya uçuş planlaması amaçlı kullanılamaz.
+
+## License
+
+Code is released under the [MIT License](LICENSE). Third-party data and libraries remain under their own licenses.
